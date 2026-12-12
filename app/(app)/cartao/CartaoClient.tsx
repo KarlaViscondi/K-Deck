@@ -17,6 +17,7 @@ import {
 import {
   saveCardExpenseAction,
   saveSplitCardExpenseAction,
+  splitExistingCardExpenseAction,
   deleteCardExpenseAction,
   toggleMyCardInvoicePaidAction,
 } from './actions';
@@ -30,6 +31,7 @@ import {
   formatBRL,
   formatDateBR,
   parseMoneyInput,
+  recalculateSplitAmounts,
   roundMoney,
   splitAmountEqually,
 } from '@/lib/formatters';
@@ -94,6 +96,7 @@ export default function CartaoClient({
   const [splitMap, setSplitMap] = useState<
     Record<string, { checked: boolean; amountText: string }>
   >({});
+  const [splitManualKeys, setSplitManualKeys] = useState<Set<string>>(new Set());
 
   const memberMap = useMemo(
     () => new Map(familyMembers.map((m) => [m.id, m])),
@@ -164,6 +167,7 @@ export default function CartaoClient({
   }
 
   function initSplitShares(totalStr: string, customChecked?: Record<string, boolean>) {
+    setSplitManualKeys(new Set());
     const total = parseMoneyInput(totalStr);
     const participants = ['self', ...activeMembers.map((m) => m.id)];
     const checkedKeys = participants.filter((k) =>
@@ -201,8 +205,40 @@ export default function CartaoClient({
       installment_total: exp.installment_total,
       amount: String(exp.amount).replace('.', ','),
     });
+    setSplitMap({});
     setFeedback(null);
     setModalOpen(true);
+  }
+
+  function handleInlineSplitAmountChange(editedKey: string, editedText: string) {
+    const totalAmount = parseMoneyInput(form.amount);
+    const participants = ['self', ...activeMembers.map((m) => m.id)];
+    const orderedCheckedKeys = participants.filter((k) => splitMap[k]?.checked);
+    const currentAmounts: Record<string, string> = {};
+    participants.forEach((k) => {
+      currentAmounts[k] = splitMap[k]?.amountText ?? '';
+    });
+
+    const { nextAmounts, nextManualKeys } = recalculateSplitAmounts({
+      totalAmount: Number.isFinite(totalAmount) ? totalAmount : 0,
+      orderedCheckedKeys,
+      currentAmounts,
+      editedKey,
+      editedText,
+      manualKeys: splitManualKeys,
+    });
+
+    setSplitManualKeys(nextManualKeys);
+    setSplitMap((prev) => {
+      const updated = { ...prev };
+      for (const k of orderedCheckedKeys) {
+        updated[k] = {
+          checked: true,
+          amountText: nextAmounts[k] ?? prev[k]?.amountText ?? '',
+        };
+      }
+      return updated;
+    });
   }
 
   function handleOwnerChange(nextOwner: string) {
@@ -232,7 +268,7 @@ export default function CartaoClient({
     e.preventDefault();
     setFeedback(null);
 
-    if (!form.id && form.ownerValue === 'split') {
+    if (form.ownerValue === 'split') {
       const participants = [
         { key: 'self', owner_type: 'self' as const, family_member_id: null },
         ...activeMembers.map((m) => ({
@@ -251,16 +287,26 @@ export default function CartaoClient({
         }));
 
       startTransition(async () => {
-        const res = await saveSplitCardExpenseAction({
-          purchase_date: form.purchase_date,
-          invoice_month: form.invoice_month,
-          description: form.description,
-          category: form.category,
-          installment_current: form.installment_current,
-          installment_total: form.installment_total,
-          total_amount: form.amount,
-          shares,
-        });
+        const res = form.id
+          ? await splitExistingCardExpenseAction({
+              expense_id: form.id,
+              shares,
+              description: form.description,
+              category: form.category,
+              purchase_date: form.purchase_date,
+              invoice_month: form.invoice_month,
+              total_amount: form.amount,
+            })
+          : await saveSplitCardExpenseAction({
+              purchase_date: form.purchase_date,
+              invoice_month: form.invoice_month,
+              description: form.description,
+              category: form.category,
+              installment_current: form.installment_current,
+              installment_total: form.installment_total,
+              total_amount: form.amount,
+              shares,
+            });
 
         if (!res.ok) {
           setFeedback({ type: 'err', text: res.error ?? 'Erro ao dividir compra.' });
@@ -268,7 +314,7 @@ export default function CartaoClient({
         }
 
         setModalOpen(false);
-        setFeedback({ type: 'ok', text: res.message ?? 'Compra dividida lançada!' });
+        setFeedback({ type: 'ok', text: res.message ?? 'Compra dividida!' });
       });
       return;
     }
@@ -690,14 +736,14 @@ export default function CartaoClient({
                     {!m.is_active ? ' (inativo)' : ''}
                   </option>
                 ))}
-                {!form.id && activeMembers.length > 0 && (
+                {activeMembers.length > 0 && (
                   <option value="split">Dividir entre pessoas...</option>
                 )}
               </select>
             </div>
           </div>
 
-          {!form.id && form.ownerValue === 'split' && (
+          {form.ownerValue === 'split' && (
             <div className={styles.splitInlineBox}>
               <div className={styles.splitToolbar}>
                 <span className={styles.splitLabel}>Divisão do valor entre pessoas</span>
@@ -754,10 +800,7 @@ export default function CartaoClient({
                         disabled={!entry.checked}
                         value={entry.amountText}
                         onChange={(e) =>
-                          setSplitMap((prev) => ({
-                            ...prev,
-                            [person.key]: { ...entry, amountText: e.target.value },
-                          }))
+                          handleInlineSplitAmountChange(person.key, e.target.value)
                         }
                       />
                     </div>

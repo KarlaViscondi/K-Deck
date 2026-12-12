@@ -2,7 +2,13 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { splitExistingCardExpenseAction } from './actions';
-import { formatBRL, parseMoneyInput, roundMoney, splitAmountEqually } from '@/lib/formatters';
+import {
+  formatBRL,
+  parseMoneyInput,
+  recalculateSplitAmounts,
+  roundMoney,
+  splitAmountEqually,
+} from '@/lib/formatters';
 import type { CreditCardExpense, FamilyMember } from '@/lib/types';
 import { Modal } from '@/components/ui/Modal';
 import styles from './cartao.module.css';
@@ -69,12 +75,14 @@ export function SplitExpenseModal({
   }, [expense, activeMembers, selfColor]);
 
   const [shares, setShares] = useState<ShareRowState[]>(initialShares);
+  const [manualKeys, setManualKeys] = useState<Set<string>>(new Set());
 
   // Sincroniza quando o modal abre para um novo lançamento
   const [lastExpenseId, setLastExpenseId] = useState<string | null>(null);
   if (expense && expense.id !== lastExpenseId) {
     setLastExpenseId(expense.id);
     setShares(initialShares);
+    setManualKeys(new Set());
     setError(null);
   } else if (!expense && lastExpenseId !== null) {
     setLastExpenseId(null);
@@ -87,7 +95,11 @@ export function SplitExpenseModal({
       .map((s, idx) => (s.checked ? idx : -1))
       .filter((idx) => idx !== -1);
 
-    if (checkedIndices.length === 0) return;
+    setManualKeys(new Set());
+    if (checkedIndices.length === 0) {
+      setShares(base);
+      return;
+    }
     const parts = splitAmountEqually(expense.amount, checkedIndices.length);
 
     setShares(
@@ -96,6 +108,31 @@ export function SplitExpenseModal({
         if (pos === -1) return { ...s, amountText: '' };
         return { ...s, amountText: String(parts[pos].toFixed(2)).replace('.', ',') };
       })
+    );
+  }
+
+  function handleAmountChange(editedKey: string, editedText: string) {
+    if (!expense) return;
+    const orderedCheckedKeys = shares.filter((s) => s.checked).map((s) => s.key);
+    const currentAmounts: Record<string, string> = {};
+    shares.forEach((s) => {
+      currentAmounts[s.key] = s.amountText;
+    });
+
+    const { nextAmounts, nextManualKeys } = recalculateSplitAmounts({
+      totalAmount: expense.amount,
+      orderedCheckedKeys,
+      currentAmounts,
+      editedKey,
+      editedText,
+      manualKeys,
+    });
+
+    setManualKeys(nextManualKeys);
+    setShares((prev) =>
+      prev.map((item) =>
+        item.checked ? { ...item, amountText: nextAmounts[item.key] ?? item.amountText } : item
+      )
     );
   }
 
@@ -199,13 +236,7 @@ export function SplitExpenseModal({
                       placeholder="0,00"
                       disabled={!s.checked}
                       value={s.amountText}
-                      onChange={(e) =>
-                        setShares((prev) =>
-                          prev.map((item) =>
-                            item.key === s.key ? { ...item, amountText: e.target.value } : item
-                          )
-                        )
-                      }
+                      onChange={(e) => handleAmountChange(s.key, e.target.value)}
                     />
                   </div>
                 ))}

@@ -6,6 +6,7 @@ import { importCardExpensesAction, type ImportCardItemInput } from './actions';
 import {
   formatBRL,
   parseMoneyInput,
+  recalculateSplitAmounts,
   roundMoney,
   splitAmountEqually,
 } from '@/lib/formatters';
@@ -28,6 +29,7 @@ interface SplitParticipantState {
 interface EditableImportRow extends ParsedStatementItem {
   ownerValue: string; // 'self' | family_member_id | 'split'
   splitShares: Record<string, SplitParticipantState>;
+  splitManualKeys: string[];
 }
 
 async function readFileSmartEncoding(file: File): Promise<string> {
@@ -138,6 +140,7 @@ export function ImportStatementModal({
           ...item,
           ownerValue: 'self',
           splitShares: {},
+          splitManualKeys: [],
         }))
       );
     } catch {
@@ -175,6 +178,7 @@ export function ImportStatementModal({
 
     updateRow(row.tempId, {
       splitShares: buildEqualSplitMap(row.amount, activeMembers, checkedOverride),
+      splitManualKeys: [],
     });
   }
 
@@ -185,16 +189,38 @@ export function ImportStatementModal({
     });
     updateRow(row.tempId, {
       splitShares: buildEqualSplitMap(row.amount, activeMembers, checkedOverride),
+      splitManualKeys: [],
     });
   }
 
   function updateRowSplitAmount(row: EditableImportRow, personKey: string, amountText: string) {
-    const current = row.splitShares[personKey] ?? { checked: true, amountText: '' };
+    const participants = ['self', ...activeMembers.map((m) => m.id)];
+    const orderedCheckedKeys = participants.filter((k) => row.splitShares[k]?.checked);
+    const currentAmounts: Record<string, string> = {};
+    participants.forEach((k) => {
+      currentAmounts[k] = row.splitShares[k]?.amountText ?? '';
+    });
+
+    const { nextAmounts, nextManualKeys } = recalculateSplitAmounts({
+      totalAmount: row.amount,
+      orderedCheckedKeys,
+      currentAmounts,
+      editedKey: personKey,
+      editedText: amountText,
+      manualKeys: new Set(row.splitManualKeys),
+    });
+
+    const updatedShares = { ...row.splitShares };
+    for (const k of orderedCheckedKeys) {
+      updatedShares[k] = {
+        checked: true,
+        amountText: nextAmounts[k] ?? updatedShares[k]?.amountText ?? '',
+      };
+    }
+
     updateRow(row.tempId, {
-      splitShares: {
-        ...row.splitShares,
-        [personKey]: { ...current, amountText },
-      },
+      splitShares: updatedShares,
+      splitManualKeys: Array.from(nextManualKeys),
     });
   }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import styles from './Modal.module.css';
 
@@ -17,6 +17,8 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const mouseDownOnOverlay = useRef(false);
+
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -34,8 +36,15 @@ export function Modal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
+      onMouseDown={(e) => {
+        mouseDownOnOverlay.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        const startedOnOverlay = mouseDownOnOverlay.current;
+        mouseDownOnOverlay.current = false;
+        if (startedOnOverlay && e.target === e.currentTarget) {
+          onClose();
+        }
       }}
     >
       <div className={`${styles.panel} ${wide ? styles.panelWide : ''}`}>

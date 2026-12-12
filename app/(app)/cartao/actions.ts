@@ -426,6 +426,11 @@ export async function saveSplitCardExpenseAction(input: {
 export async function splitExistingCardExpenseAction(input: {
   expense_id: string;
   shares: SplitShareInput[];
+  description?: string;
+  category?: string;
+  purchase_date?: string;
+  invoice_month?: string;
+  total_amount?: string | number;
 }): Promise<ActionResult> {
   const { supabase, userId } = await requireAuth();
 
@@ -440,7 +445,12 @@ export async function splitExistingCardExpenseAction(input: {
     return { ok: false, error: 'Lançamento original não encontrado.' };
   }
 
-  const originalAmount = roundMoney(Number(original.amount));
+  const parsedCustomTotal =
+    input.total_amount !== undefined ? parseMoneyInput(input.total_amount) : NaN;
+  const originalAmount =
+    Number.isFinite(parsedCustomTotal) && parsedCustomTotal > 0
+      ? parsedCustomTotal
+      : roundMoney(Number(original.amount));
   const validShares = input.shares
     .map((s) => ({
       owner_type: (s.owner_type === 'family' ? 'family' : 'self') as CardOwnerType,
@@ -464,12 +474,23 @@ export async function splitExistingCardExpenseAction(input: {
     };
   }
 
+  const finalDescription = input.description?.trim() || original.description;
+  const finalCategory = input.category?.trim() || original.category;
+  const finalDate =
+    input.purchase_date && /^\d{4}-\d{2}-\d{2}$/.test(input.purchase_date)
+      ? input.purchase_date
+      : original.purchase_date;
+  const finalInvoiceMonth =
+    input.invoice_month && isValidMonthRef(input.invoice_month)
+      ? input.invoice_month
+      : original.invoice_month;
+
   const rowsToInsert = validShares.map((share) => ({
     user_id: userId,
-    purchase_date: original.purchase_date,
-    invoice_month: original.invoice_month,
-    description: original.description,
-    category: original.category,
+    purchase_date: finalDate,
+    invoice_month: finalInvoiceMonth,
+    description: finalDescription,
+    category: finalCategory,
     owner_type: share.owner_type,
     family_member_id: share.family_member_id,
     expense_type: share.owner_type === 'family' ? 'third_party' : 'variable',

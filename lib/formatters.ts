@@ -52,3 +52,58 @@ export function splitAmountEqually(total: number, count: number): number[] {
     roundMoney((baseCents + (idx < remainder ? 1 : 0)) / 100)
   );
 }
+
+/**
+ * Recalcula automaticamente os demais participantes não editados manualmente
+ * quando o usuário altera o valor de uma das pessoas na divisão.
+ */
+export function recalculateSplitAmounts(params: {
+  totalAmount: number;
+  orderedCheckedKeys: string[];
+  currentAmounts: Record<string, string>;
+  editedKey: string;
+  editedText: string;
+  manualKeys: Set<string>;
+}): { nextAmounts: Record<string, string>; nextManualKeys: Set<string> } {
+  const {
+    totalAmount,
+    orderedCheckedKeys,
+    currentAmounts,
+    editedKey,
+    editedText,
+    manualKeys,
+  } = params;
+
+  const nextAmounts: Record<string, string> = {
+    ...currentAmounts,
+    [editedKey]: editedText,
+  };
+  const nextManualKeys = new Set(manualKeys);
+  nextManualKeys.add(editedKey);
+
+  const autoKeys = orderedCheckedKeys.filter((k) => !nextManualKeys.has(k));
+  if (autoKeys.length === 0 || !Number.isFinite(totalAmount) || totalAmount <= 0) {
+    return { nextAmounts, nextManualKeys };
+  }
+
+  let manualSum = 0;
+  for (const key of orderedCheckedKeys) {
+    if (!nextManualKeys.has(key)) continue;
+    const val = parseMoneyInput(nextAmounts[key]);
+    if (Number.isFinite(val) && val > 0) {
+      manualSum += val;
+    }
+  }
+
+  const remaining = roundMoney(Math.max(0, totalAmount - manualSum));
+  const parts =
+    remaining > 0
+      ? splitAmountEqually(remaining, autoKeys.length)
+      : autoKeys.map(() => 0);
+
+  autoKeys.forEach((key, idx) => {
+    nextAmounts[key] = String(parts[idx].toFixed(2)).replace('.', ',');
+  });
+
+  return { nextAmounts, nextManualKeys };
+}

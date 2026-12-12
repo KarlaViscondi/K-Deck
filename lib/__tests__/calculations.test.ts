@@ -10,7 +10,7 @@ import {
   calculateSavingsBoxSummary,
 } from '../calculations';
 import { clampDayToMonth, addMonths } from '../months';
-import { splitAmountEqually } from '../formatters';
+import { splitAmountEqually, recalculateSplitAmounts } from '../formatters';
 import {
   parseStatementFileContent,
   suggestInvoiceMonth,
@@ -502,4 +502,30 @@ test('11. Deduplicação na reimportação preserva compras repetidas no mesmo d
   assert.equal(second.toInsert.length, 1);
   assert.equal(second.toInsert[0].description, 'Padaria Central');
   assert.equal(second.skippedCount, 2);
+});
+
+test('12. Recálculo automático na divisão redistribui o restante entre os campos ainda não editados', () => {
+  const keys = ['self', 'mae', 'irmao'];
+  const step1 = recalculateSplitAmounts({
+    totalAmount: 320,
+    orderedCheckedKeys: keys,
+    currentAmounts: { self: '106,67', mae: '106,67', irmao: '106,66' },
+    editedKey: 'self',
+    editedText: '100',
+    manualKeys: new Set(),
+  });
+  assert.equal(step1.nextAmounts.mae, '110,00');
+  assert.equal(step1.nextAmounts.irmao, '110,00');
+
+  const step2 = recalculateSplitAmounts({
+    totalAmount: 320,
+    orderedCheckedKeys: keys,
+    currentAmounts: step1.nextAmounts,
+    editedKey: 'mae',
+    editedText: '120',
+    manualKeys: step1.nextManualKeys,
+  });
+  assert.equal(step2.nextAmounts.self, '100');
+  assert.equal(step2.nextAmounts.mae, '120');
+  assert.equal(step2.nextAmounts.irmao, '100,00');
 });
