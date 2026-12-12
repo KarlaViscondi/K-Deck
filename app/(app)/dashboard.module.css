@@ -99,7 +99,7 @@
 
 .kpiHighlight {
   border-color: var(--border-strong);
-  background: linear-gradient(180deg, rgba(23, 32, 51, 0.95), rgba(17, 24, 39, 0.95));
+  background: linear-gradient(180deg, rgba(27, 27, 34, 0.95), rgba(19, 19, 24, 0.95));
 }
 
 .kpiLabel {

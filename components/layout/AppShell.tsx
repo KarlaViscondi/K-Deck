@@ -13,11 +13,11 @@ import {
   PiggyBank,
   Settings,
   LogOut,
-  Wallet,
 } from 'lucide-react';
 import { MonthSelector } from './MonthSelector';
 import { HeaderAccountBalance } from './HeaderAccountBalance';
 import { CaixinhasPrivacyBoot, PrivacyToggle } from '@/components/ui/PrivacyToggle';
+import { KDeckLogo } from '@/components/ui/KDeckLogo';
 import styles from './AppShell.module.css';
 
 const NAV_ITEMS = [
@@ -98,12 +98,10 @@ export function AppShell({
       {/* Sidebar Desktop */}
       <aside className={styles.sidebar}>
         <div className={styles.brand}>
-          <div className={styles.brandIcon}>
-            <Wallet size={20} />
-          </div>
+          <KDeckLogo size={38} />
           <div>
-            <div className={styles.brandTitle}>Finanças</div>
-            <div className={styles.brandSub}>Assistente Pessoal</div>
+            <div className={styles.brandTitle}>K-Deck</div>
+            <div className={styles.brandSub}>Finanças Pessoais</div>
           </div>
         </div>
 
@@ -133,10 +131,8 @@ export function AppShell({
       <div className={styles.mainColumn}>
         <header className={styles.header}>
           <div className={styles.mobileBrand}>
-            <div className={styles.brandIconSm}>
-              <Wallet size={16} />
-            </div>
-            <span className={styles.mobileBrandText}>Finanças</span>
+            <KDeckLogo size={30} />
+            <span className={styles.mobileBrandText}>K-Deck</span>
           </div>
 
           <div className={styles.headerControls}>

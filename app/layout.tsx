@@ -9,15 +9,15 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'Finanças — Assistente Financeiro Pessoal',
+  title: 'K-Deck — Finanças Pessoais',
   description:
-    'Controle de orçamento real, fatura compartilhada do cartão, acerto com familiares e Vale Alimentação com saldo acumulado.',
+    'Controle de orçamento real, fatura compartilhada do cartão, acerto com familiares, débito, Vale Alimentação e caixinhas CDI.',
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#090d16',
+  themeColor: '#09090b',
 };
 
 export default function RootLayout({

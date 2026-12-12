@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import { Wallet, LogIn, UserPlus, KeyRound, MailCheck, ArrowLeft } from 'lucide-react';
+import { LogIn, UserPlus, KeyRound, MailCheck, ArrowLeft } from 'lucide-react';
 import {
   loginAction,
   signupAction,
@@ -9,6 +9,7 @@ import {
   resendConfirmationAction,
   type AuthActionState,
 } from './actions';
+import { KDeckLogo } from '@/components/ui/KDeckLogo';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import styles from './login.module.css';
 
@@ -59,12 +60,10 @@ export default function LoginForm({ initialError }: { initialError?: string }) {
     <div className={styles.wrapper}>
       <div className={styles.card}>
         <div className={styles.brand}>
-          <div className={styles.logo}>
-            <Wallet size={24} />
-          </div>
+          <KDeckLogo size={46} />
           <div>
-            <h1 className={styles.title}>Finanças</h1>
-            <p className={styles.subtitle}>Assistente Financeiro Pessoal</p>
+            <h1 className={styles.title}>K-Deck</h1>
+            <p className={styles.subtitle}>Finanças Pessoais</p>
           </div>
         </div>
 

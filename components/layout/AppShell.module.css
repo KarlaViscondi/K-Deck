@@ -9,7 +9,7 @@
   display: none;
   width: var(--sidebar-width);
   flex-shrink: 0;
-  background: var(--bg-surface);
+  background: var(--bg-sidebar);
   border-right: 1px solid var(--border-subtle);
   flex-direction: column;
   position: fixed;
@@ -132,7 +132,7 @@
   z-index: 30;
   height: var(--header-height);
   padding: 0 14px;
-  background: rgba(9, 13, 22, 0.86);
+  background: rgba(9, 9, 11, 0.88);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-subtle);
   display: flex;
@@ -194,7 +194,7 @@
   bottom: 0;
   height: var(--bottom-nav-height);
   z-index: 50;
-  background: rgba(17, 24, 39, 0.96);
+  background: rgba(13, 13, 17, 0.96);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--border-subtle);
   display: flex;

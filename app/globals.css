@@ -1,40 +1,55 @@
 :root {
-  /* Superfícies Dark Mode */
-  --bg-canvas: #090d16;
-  --bg-surface: #111827;
-  --bg-elevated: #172033;
-  --bg-input: #0d1424;
-  --bg-hover: #1e293b;
+  /* Fundos (Grafite neutro) */
+  --bg-app: #09090b;
+  --bg-sidebar: #0d0d11;
+  --bg-surface: #131318;
+  --bg-surface-elevated: #1b1b22;
 
   /* Bordas */
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border-strong: rgba(148, 163, 184, 0.28);
+  --border-subtle: #262630;
+  --border-accent: rgba(139, 92, 246, 0.35);
+  --border-strong: #363644;
 
-  /* Textos */
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  /* Textos (com contraste ajustado para leitura no escuro) */
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #828290;
 
-  /* Destaque principal */
-  --accent: #38bdf8;
-  --accent-strong: #0284c7;
-  --accent-bg: rgba(56, 189, 248, 0.14);
-  --accent-border: rgba(56, 189, 248, 0.35);
+  /* Marca — Roxo-Violeta (navegação ativa, botões principais, links e foco) */
+  --accent-primary: #8b5cf6;
+  --accent-hover: #7c3aed;
+  --accent-text: #a78bfa;
+  --accent-soft: rgba(139, 92, 246, 0.14);
 
-  /* Cores de status obrigatórias */
+  /* Status financeiros (mantidos isolados da cor da marca) */
   --status-positive: #10b981;
+  --status-positive-soft: rgba(16, 185, 129, 0.14);
+  --status-warning: #f59e0b;
+  --status-warning-soft: rgba(245, 158, 11, 0.14);
+  --status-danger: #ef4444;
+  --status-danger-soft: rgba(239, 68, 68, 0.14);
+
+  /* Aliases usados nos componentes */
+  --bg-canvas: var(--bg-app);
+  --bg-elevated: var(--bg-surface-elevated);
+  --bg-input: #0e0e13;
+  --bg-hover: var(--bg-surface-elevated);
+
+  --accent: var(--accent-text);
+  --accent-strong: var(--accent-primary);
+  --accent-bg: var(--accent-soft);
+  --accent-border: var(--border-accent);
+
   --status-positive-text: #34d399;
-  --status-positive-bg: rgba(16, 185, 129, 0.14);
+  --status-positive-bg: var(--status-positive-soft);
   --status-positive-border: rgba(16, 185, 129, 0.35);
 
-  --status-warning: #f59e0b;
   --status-warning-text: #fbbf24;
-  --status-warning-bg: rgba(245, 158, 11, 0.14);
+  --status-warning-bg: var(--status-warning-soft);
   --status-warning-border: rgba(245, 158, 11, 0.35);
 
-  --status-danger: #ef4444;
   --status-danger-text: #f87171;
-  --status-danger-bg: rgba(239, 68, 68, 0.14);
+  --status-danger-bg: var(--status-danger-soft);
   --status-danger-border: rgba(239, 68, 68, 0.35);
 
   /* Layout e raios */
@@ -154,12 +169,12 @@ button:disabled {
 
 .btn-primary {
   background: var(--accent-strong);
-  border-color: var(--accent);
+  border-color: var(--accent-strong);
   color: #ffffff;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #0369a1;
+  background: var(--accent-hover);
   border-color: var(--accent);
 }
 
@@ -245,8 +260,8 @@ button:disabled {
 .select:focus,
 .textarea:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+  border-color: var(--accent-strong);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18);
 }
 
 .select option {
@@ -333,10 +348,10 @@ button:disabled {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #273449;
+  background: #2b2b36;
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3b4c68;
+  background: #3d3d4c;
 }
