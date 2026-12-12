@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react';
 import { Plus, Pencil, Trash2, AlertTriangle } from 'lucide-react';
 import { saveVaExpenseAction, deleteVaExpenseAction } from './actions';
 import type { VaMonthSummary } from '@/lib/calculations';
-import { formatBRL, formatDateBR, formatPercent } from '@/lib/formatters';
+import { formatBRL, formatDateBR, formatPercent, parseMoneyInput, roundMoney } from '@/lib/formatters';
 import {
   formatMonthLong,
   formatMonthShort,
@@ -49,6 +49,7 @@ export default function VaClient({
 }) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
   const emptyForm = (): VaFormState => ({
@@ -64,6 +65,7 @@ export default function VaClient({
 
   function openCreate() {
     setForm(emptyForm());
+    setModalError(null);
     setFeedback(null);
     setModalOpen(true);
   }
@@ -78,6 +80,7 @@ export default function VaClient({
       amount: String(exp.amount).replace('.', ','),
       notes: exp.notes,
     });
+    setModalError(null);
     setFeedback(null);
     setModalOpen(true);
   }
@@ -85,11 +88,12 @@ export default function VaClient({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFeedback(null);
+    setModalError(null);
 
     startTransition(async () => {
       const res = await saveVaExpenseAction(form);
       if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao salvar gasto no VA.' });
+        setModalError(res.error ?? 'Erro ao salvar gasto no VA.');
         return;
       }
       setModalOpen(false);
@@ -108,6 +112,10 @@ export default function VaClient({
       }
     });
   }
+
+  const visibleEvolution = yearEvolution.filter(
+    (row) => !row.isBeforeStart || row.spentInMonth > 0
+  );
 
   return (
     <div className={styles.page}>
@@ -268,7 +276,7 @@ export default function VaClient({
               </tr>
             </thead>
             <tbody>
-              {yearEvolution.map((row) => {
+              {visibleEvolution.map((row) => {
                 const isSelected = row.monthRef === monthRef;
                 return (
                   <tr
@@ -310,6 +318,34 @@ export default function VaClient({
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSubmit} className={styles.form}>
+          {modalError && <div className="alert alert-danger">{modalError}</div>}
+          {(() => {
+            const parsedVal = parseMoneyInput(form.amount);
+            const editingExisting = form.id
+              ? monthExpenses.find((e) => e.id === form.id)?.amount ?? 0
+              : 0;
+            const projectedBalance = Number.isFinite(parsedVal)
+              ? roundMoney(summary.finalBalance + editingExisting - parsedVal)
+              : summary.finalBalance;
+            if (
+              !summary.isBeforeStart &&
+              form.month_ref === monthRef &&
+              Number.isFinite(parsedVal) &&
+              parsedVal > 0 &&
+              projectedBalance < 0
+            ) {
+              return (
+                <div className="alert alert-warning">
+                  <AlertTriangle size={17} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span>
+                    Atenção: este gasto deixará o saldo acumulado do VA negativo em{' '}
+                    <strong>{formatBRL(projectedBalance)}</strong>.
+                  </span>
+                </div>
+              );
+            }
+            return null;
+          })()}
           <div className="field">
             <label htmlFor="va-merchant">Estabelecimento</label>
             <input

@@ -135,6 +135,9 @@ export default function ConfiguracoesClient({
   }
 
   function handleLoadSample() {
+    if (!window.confirm('Carregar dados de exemplo para testes iniciais?')) {
+      return;
+    }
     setFeedback(null);
     startTransition(async () => {
       const res = await loadSampleDataAction(monthRef);

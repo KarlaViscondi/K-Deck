@@ -47,6 +47,7 @@ export interface InvoiceCashflowSummary {
   myPart: number;
   myPartPaid: boolean;
   paidDate: string | null;
+  myPartPaidAmount: number;
   myPartRemaining: number;
   familyPart: number;
   familyReceived: number;
@@ -190,12 +191,25 @@ export function calculateInvoiceCashflow(
   >();
 
   let myPart = 0;
+  let myPartPaidAmount = 0;
+  let myPartUnpaidCount = 0;
+  let mySelfCount = 0;
+  let latestSelfPaidDate: string | null = paidDate;
   let familyPart = 0;
 
   for (const exp of cardExpenses) {
     const val = Number(exp.amount) || 0;
     if (exp.owner_type === 'self') {
       myPart += val;
+      mySelfCount += 1;
+      if (exp.is_paid) {
+        myPartPaidAmount += val;
+        if (exp.paid_date && (!latestSelfPaidDate || exp.paid_date > latestSelfPaidDate)) {
+          latestSelfPaidDate = exp.paid_date;
+        }
+      } else {
+        myPartUnpaidCount += 1;
+      }
       const existing = shareByKey.get('self') ?? {
         label: 'Eu',
         color: selfColor,
@@ -225,9 +239,24 @@ export function calculateInvoiceCashflow(
   }
 
   myPart = roundMoney(myPart);
+  myPartPaidAmount = roundMoney(myPartPaidAmount);
   familyPart = roundMoney(familyPart);
   const invoiceTotal = roundMoney(myPart + familyPart);
   familyReceived = roundMoney(familyReceived);
+
+  // Se houver compras 'self' com controle individual (is_paid definido),
+  // considera quitada apenas quando todas estiverem pagas; se nenhuma tiver is_paid=true,
+  // mantém compatibilidade com o parâmetro myPartPaid (ex.: testes/fatura sem pendências).
+  const hasAnyIndividualPaid = myPartPaidAmount > 0;
+  const effectiveMyPartPaid =
+    mySelfCount > 0 && hasAnyIndividualPaid
+      ? myPartUnpaidCount === 0
+      : mySelfCount > 0 && myPartPaid
+        ? true
+        : myPartPaid;
+
+  const effectivePaidAmount = effectiveMyPartPaid ? myPart : myPartPaidAmount;
+  const myPartRemaining = roundMoney(Math.max(0, myPart - effectivePaidAmount));
 
   const rawDiff = roundMoney(familyPart - familyReceived);
   const familyPending = rawDiff > 0 ? rawDiff : 0;
@@ -237,7 +266,6 @@ export function calculateInvoiceCashflow(
   const status: InvoiceCashflowSummary['status'] = isReady ? 'ready' : 'waiting_family';
   const statusLabel = isReady ? 'Pronta para pagar' : 'Aguardando família';
 
-  const myPartRemaining = myPartPaid ? 0 : myPart;
   const totalRemainingToClose = roundMoney(myPartRemaining + familyPending);
 
   let overallStatus: InvoiceOverallStatus = 'open';
@@ -246,13 +274,16 @@ export function calculateInvoiceCashflow(
   if (invoiceTotal <= 0) {
     overallStatus = 'settled';
     overallStatusLabel = 'Sem lançamentos no mês';
-  } else if (myPartPaid && isReady) {
+  } else if (effectiveMyPartPaid && isReady) {
     overallStatus = 'settled';
     overallStatusLabel = 'Fatura quitada';
-  } else if (myPartPaid && !isReady) {
+  } else if (effectiveMyPartPaid && !isReady) {
     overallStatus = 'my_part_paid_waiting_family';
     overallStatusLabel = 'Minha parte paga · Aguardando família';
-  } else if (!myPartPaid && isReady) {
+  } else if (!effectiveMyPartPaid && hasAnyIndividualPaid && myPartRemaining > 0) {
+    overallStatus = 'open';
+    overallStatusLabel = 'Parcial · Novas compras a pagar';
+  } else if (!effectiveMyPartPaid && isReady) {
     overallStatus = 'family_paid_waiting_me';
     overallStatusLabel = familyPart > 0 ? 'Família quitada · Falta sua parte' : 'Aguardando seu pagamento';
   }
@@ -275,8 +306,9 @@ export function calculateInvoiceCashflow(
   return {
     invoiceTotal,
     myPart,
-    myPartPaid,
-    paidDate,
+    myPartPaid: effectiveMyPartPaid,
+    paidDate: latestSelfPaidDate,
+    myPartPaidAmount: effectivePaidAmount,
     myPartRemaining,
     familyPart,
     familyReceived,
@@ -577,7 +609,10 @@ export function calculateSavingsBoxSummary(
   cdiAnnualRatePercent: number,
   referenceDateIso: string
 ): SavingsBoxSummary {
-  const sorted = [...boxTransactions].sort((a, b) =>
+  const upToDate = boxTransactions.filter(
+    (tx) => tx.transaction_date <= referenceDateIso
+  );
+  const sorted = [...upToDate].sort((a, b) =>
     a.transaction_date.localeCompare(b.transaction_date)
   );
 
@@ -661,7 +696,7 @@ export function calculateSavingsBoxSummary(
 
   return {
     box,
-    transactions: [...boxTransactions].sort((a, b) =>
+    transactions: [...upToDate].sort((a, b) =>
       b.transaction_date.localeCompare(a.transaction_date)
     ),
     totalDeposited,

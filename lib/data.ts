@@ -159,6 +159,8 @@ export async function getCardExpensesForMonth(
     installment_current: Number(row.installment_current),
     installment_total: Number(row.installment_total),
     amount: Number(row.amount),
+    is_paid: Boolean(row.is_paid ?? false),
+    paid_date: row.paid_date ?? null,
     is_sample: Boolean(row.is_sample),
   }));
 }

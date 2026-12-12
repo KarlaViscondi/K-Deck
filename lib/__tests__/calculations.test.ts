@@ -529,3 +529,79 @@ test('12. Recálculo automático na divisão redistribui o restante entre os cam
   assert.equal(step2.nextAmounts.mae, '120');
   assert.equal(step2.nextAmounts.irmao, '100,00');
 });
+
+test('13. Caixinha não considera depósitos posteriores à data de referência do mês', () => {
+  const box = {
+    id: 'box-1',
+    user_id: 'u1',
+    name: 'Poupança',
+    institution: 'Nubank',
+    cdi_percentage: 100,
+    target_amount: null,
+    color: '#10b981',
+    is_sample: false,
+  };
+  const decDeposit = [
+    {
+      id: 'tx-dec',
+      user_id: 'u1',
+      box_id: 'box-1',
+      transaction_date: '2026-12-12',
+      tx_type: 'deposit' as const,
+      amount: 1919.18,
+      notes: '',
+      is_sample: false,
+    },
+  ];
+
+  const novSummary = calculateSavingsBoxSummary(box, decDeposit, 14.15, '2026-11-30');
+  assert.equal(novSummary.netInvested, 0);
+  assert.equal(novSummary.currentBalance, 0);
+});
+
+test('14. Nova compra própria não desfaz pagamento de compras já pagas na fatura', () => {
+  const paidExpense = {
+    ...cardExpenses[0],
+    is_paid: true,
+    paid_date: '2026-12-04',
+  };
+  const secondPaidExpense = {
+    ...cardExpenses[1],
+    is_paid: true,
+    paid_date: '2026-12-04',
+  };
+  const newUnpaidExpense = {
+    ...cardExpenses[0],
+    id: 'cc-new',
+    description: 'Compra nova 12/12',
+    amount: 50,
+    is_paid: false,
+    paid_date: null,
+  };
+
+  const cashflow = calculateInvoiceCashflow(
+    [paidExpense, secondPaidExpense, newUnpaidExpense, cardExpenses[2]],
+    [
+      {
+        id: 'fp-1',
+        user_id: 'u1',
+        family_member_id: mae.id,
+        invoice_month: '2026-12',
+        payment_date: '2026-12-10',
+        amount: 4500,
+        notes: 'Pix',
+        is_sample: false,
+      },
+    ],
+    [mae],
+    '#38bdf8',
+    true,
+    '2026-12-04'
+  );
+
+  assert.equal(cashflow.myPartPaidAmount, 300);
+  assert.equal(cashflow.myPartRemaining, 50);
+  assert.equal(cashflow.myPartPaid, false);
+  assert.equal(cashflow.paidDate, '2026-12-04');
+  assert.equal(cashflow.overallStatusLabel, 'Parcial · Novas compras a pagar');
+});

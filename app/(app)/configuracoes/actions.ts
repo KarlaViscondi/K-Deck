@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { requireAuth, getOrCreateUserSettings } from '@/lib/data';
 import { parseMoneyInput } from '@/lib/formatters';
 import { addMonths, clampDayToMonth, isValidMonthRef } from '@/lib/months';
+import { FAMILY_COLOR_PRESETS } from '@/lib/types';
 
 export type ActionResult = {
   ok: boolean;
@@ -218,10 +219,35 @@ export async function loadSampleDataAction(monthRef: string): Promise<ActionResu
       .eq('user_id', userId);
   }
 
-  // Cria familiares de exemplo (reutiliza se já existir nome igual)
+  // Cria familiares de exemplo evitando cores já utilizadas
+  const { data: existingMembers } = await supabase
+    .from('family_members')
+    .select('color')
+    .eq('user_id', userId);
+
+  const usedColors = new Set(
+    [
+      currentSettings.self_color,
+      ...(existingMembers ?? []).map((m) => m.color),
+    ]
+      .filter(Boolean)
+      .map((c) => c.toLowerCase())
+  );
+
+  const fallbackPalette = [
+    ...FAMILY_COLOR_PRESETS,
+    '#60a5fa',
+    '#f87171',
+    '#34d399',
+    '#c084fc',
+  ];
+  const availableColors = fallbackPalette.filter((c) => !usedColors.has(c.toLowerCase()));
+  const maeColor = availableColors[0] ?? '#f472b6';
+  const irmaoColor = availableColors[1] ?? '#f59e0b';
+
   const samplePeople = [
-    { name: 'Mãe (Exemplo)', color: '#f472b6' },
-    { name: 'Irmão (Exemplo)', color: '#a78bfa' },
+    { name: 'Mãe (Exemplo)', color: maeColor },
+    { name: 'Irmão (Exemplo)', color: irmaoColor },
   ];
 
   const { data: insertedMembers, error: memberErr } = await supabase
@@ -329,13 +355,16 @@ export async function loadSampleDataAction(monthRef: string): Promise<ActionResu
   ];
 
   // Cartão de crédito (minhas compras + família + parcelamento em 3x)
+  // Usa dias dentro do fechamento para manter coerência com o mês da fatura
+  const safeCardDay = (preferred: number) =>
+    Math.min(preferred, Math.max(1, currentSettings.card_closing_day));
   const parcelGroupMe = randomUUID();
   const parcelGroupMae = randomUUID();
 
   const cardRows = [
     {
       user_id: userId,
-      purchase_date: clampDayToMonth(monthRef, 2),
+      purchase_date: clampDayToMonth(monthRef, safeCardDay(1)),
       invoice_month: monthRef,
       description: 'Spotify + Streaming',
       category: 'Assinaturas',
@@ -350,7 +379,7 @@ export async function loadSampleDataAction(monthRef: string): Promise<ActionResu
     },
     {
       user_id: userId,
-      purchase_date: clampDayToMonth(monthRef, 6),
+      purchase_date: clampDayToMonth(monthRef, safeCardDay(3)),
       invoice_month: monthRef,
       description: 'Uber / Transporte',
       category: 'Transporte',
@@ -366,7 +395,7 @@ export async function loadSampleDataAction(monthRef: string): Promise<ActionResu
     // Compra minha parcelada 3x
     ...[monthRef, nextMonth, next2Month].map((inv, idx) => ({
       user_id: userId,
-      purchase_date: clampDayToMonth(monthRef, 4),
+      purchase_date: clampDayToMonth(monthRef, safeCardDay(2)),
       invoice_month: inv,
       description: 'Tênis de Corrida',
       category: 'Vestuário',
@@ -382,7 +411,7 @@ export async function loadSampleDataAction(monthRef: string): Promise<ActionResu
     // Compras da Mãe (incluindo parcelada 3x)
     {
       user_id: userId,
-      purchase_date: clampDayToMonth(monthRef, 3),
+      purchase_date: clampDayToMonth(monthRef, safeCardDay(2)),
       invoice_month: monthRef,
       description: 'Farmácia Drogasil',
       category: 'Saúde / Farmácia',
@@ -397,7 +426,7 @@ export async function loadSampleDataAction(monthRef: string): Promise<ActionResu
     },
     ...[monthRef, nextMonth, next2Month].map((inv, idx) => ({
       user_id: userId,
-      purchase_date: clampDayToMonth(monthRef, 5),
+      purchase_date: clampDayToMonth(monthRef, safeCardDay(3)),
       invoice_month: inv,
       description: 'Air Fryer Philco',
       category: 'Casa',
@@ -413,7 +442,7 @@ export async function loadSampleDataAction(monthRef: string): Promise<ActionResu
     // Compra do Irmão (valor alto para ilustrar fatura compartilhada)
     {
       user_id: userId,
-      purchase_date: clampDayToMonth(monthRef, 7),
+      purchase_date: clampDayToMonth(monthRef, safeCardDay(4)),
       invoice_month: monthRef,
       description: 'Monitor 27" Dell',
       category: 'Eletrônicos',

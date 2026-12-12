@@ -104,6 +104,8 @@ export interface CreditCardExpense {
   installment_current: number;
   installment_total: number;
   amount: number;
+  is_paid?: boolean;
+  paid_date?: string | null;
   is_sample: boolean;
 }
 

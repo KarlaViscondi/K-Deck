@@ -42,6 +42,7 @@ export default function ContasClient({
 }) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'paid'>('all');
 
@@ -69,6 +70,7 @@ export default function ContasClient({
 
   function openCreate() {
     setForm(emptyForm());
+    setModalError(null);
     setFeedback(null);
     setModalOpen(true);
   }
@@ -84,6 +86,7 @@ export default function ContasClient({
       amount: String(bill.amount).replace('.', ','),
       status: bill.status,
     });
+    setModalError(null);
     setFeedback(null);
     setModalOpen(true);
   }
@@ -91,10 +94,11 @@ export default function ContasClient({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFeedback(null);
+    setModalError(null);
     startTransition(async () => {
       const res = await saveHouseholdBillAction(form);
       if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao salvar conta.' });
+        setModalError(res.error ?? 'Erro ao salvar conta.');
         return;
       }
       setModalOpen(false);
@@ -104,10 +108,16 @@ export default function ContasClient({
 
   function handleToggleStatus(bill: HouseholdBill) {
     const next: BillStatus = bill.status === 'paid' ? 'pending' : 'paid';
+    setFeedback(null);
     startTransition(async () => {
       const res = await toggleBillStatusAction(bill.id, next);
       if (!res.ok) {
         setFeedback({ type: 'err', text: res.error ?? 'Erro ao atualizar status.' });
+      } else {
+        setFeedback({
+          type: 'ok',
+          text: next === 'paid' ? 'Conta marcada como paga.' : 'Conta marcada como pendente.',
+        });
       }
     });
   }
@@ -316,6 +326,7 @@ export default function ContasClient({
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSubmit} className={styles.form}>
+          {modalError && <div className="alert alert-danger">{modalError}</div>}
           <div className="field">
             <label htmlFor="bill-desc">Descrição</label>
             <input

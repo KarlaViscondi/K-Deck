@@ -53,6 +53,7 @@ export default function CaixinhasClient({
 }) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [cdiInput, setCdiInput] = useState(
     String(cdiAnnualRate.toFixed(2)).replace('.', ',')
   );
@@ -135,6 +136,7 @@ export default function CaixinhasClient({
       initial_deposit: '',
       initial_date: getTodayIsoBR(),
     });
+    setModalError(null);
     setFeedback(null);
     setBoxModalOpen(true);
   }
@@ -150,6 +152,7 @@ export default function CaixinhasClient({
       initial_deposit: '',
       initial_date: getTodayIsoBR(),
     });
+    setModalError(null);
     setFeedback(null);
     setBoxModalOpen(true);
   }
@@ -157,6 +160,7 @@ export default function CaixinhasClient({
   function handleSaveBox(e: React.FormEvent) {
     e.preventDefault();
     setFeedback(null);
+    setModalError(null);
     startTransition(async () => {
       const res = await saveSavingsBoxAction({
         id: boxForm.id,
@@ -170,7 +174,7 @@ export default function CaixinhasClient({
       });
 
       if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao salvar caixinha.' });
+        setModalError(res.error ?? 'Erro ao salvar caixinha.');
         return;
       }
 
@@ -202,6 +206,7 @@ export default function CaixinhasClient({
       transaction_date: getTodayIsoBR(),
       notes: '',
     });
+    setModalError(null);
     setFeedback(null);
   }
 
@@ -209,6 +214,7 @@ export default function CaixinhasClient({
     e.preventDefault();
     if (!txModalBox) return;
     setFeedback(null);
+    setModalError(null);
 
     startTransition(async () => {
       const res = await addSavingsTransactionAction({
@@ -220,7 +226,7 @@ export default function CaixinhasClient({
       });
 
       if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao registrar movimentação.' });
+        setModalError(res.error ?? 'Erro ao registrar movimentação.');
         return;
       }
 
@@ -546,6 +552,7 @@ export default function CaixinhasClient({
         onClose={() => setBoxModalOpen(false)}
       >
         <form onSubmit={handleSaveBox} className={styles.form}>
+          {modalError && <div className="alert alert-danger">{modalError}</div>}
           <div className="field">
             <label htmlFor="box-name">Nome da caixinha</label>
             <input
@@ -667,6 +674,7 @@ export default function CaixinhasClient({
       >
         {txModalBox && (
           <form onSubmit={handleSaveTransaction} className={styles.form}>
+            {modalError && <div className="alert alert-danger">{modalError}</div>}
             <div className={styles.twoCols}>
               <div className="field">
                 <label htmlFor="tx-amount">Valor (R$)</label>

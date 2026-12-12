@@ -28,7 +28,11 @@ export async function GET(request: NextRequest) {
     getDebitTransactionsForMonth(supabase, userId, monthRef),
   ]);
 
-  const budget = calculateRealBudget(settings.monthly_salary, bills, cardExpenses);
+  const hasAnyActivity =
+    bills.length > 0 || cardExpenses.length > 0 || debitTransactions.length > 0;
+  const effectiveSalary = hasAnyActivity ? settings.monthly_salary : 0;
+
+  const budget = calculateRealBudget(effectiveSalary, bills, cardExpenses);
   const debitExpensesTotal = debitTransactions
     .filter((t) => t.tx_type === 'expense')
     .reduce((acc, t) => acc + t.amount, 0);

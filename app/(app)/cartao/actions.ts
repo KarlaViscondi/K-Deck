@@ -42,8 +42,8 @@ export async function saveCardExpenseAction(input: {
   const description = input.description.trim();
   const category = input.category.trim();
   const amount = parseMoneyInput(input.amount);
-  const current = Math.max(1, Math.floor(Number(input.installment_current) || 1));
-  const total = Math.max(current, Math.floor(Number(input.installment_total) || 1));
+  const current = Math.floor(Number(input.installment_current) || 1);
+  const total = Math.floor(Number(input.installment_total) || 1);
 
   if (!input.purchase_date || !/^\d{4}-\d{2}-\d{2}$/.test(input.purchase_date)) {
     return { ok: false, error: 'Informe uma data de compra válida.' };
@@ -59,6 +59,15 @@ export async function saveCardExpenseAction(input: {
   }
   if (!Number.isFinite(amount) || amount <= 0) {
     return { ok: false, error: 'Informe um valor de parcela maior que zero.' };
+  }
+  if (current < 1 || total < 1) {
+    return { ok: false, error: 'O número da parcela deve ser no mínimo 1.' };
+  }
+  if (current > total) {
+    return {
+      ok: false,
+      error: `Parcela atual (${current}) não pode ser maior que o total de parcelas (${total}).`,
+    };
   }
   if (total > 60) {
     return { ok: false, error: 'O número máximo de parcelas permitido é 60.' };
@@ -238,48 +247,56 @@ export async function importCardExpensesAction(params: {
           ? 'fixed_card'
           : 'variable';
 
-    rowsToInsert.push({
-      user_id: userId,
-      purchase_date: item.purchase_date,
-      invoice_month: params.invoice_month,
-      description,
-      category,
-      owner_type: ownerType,
-      family_member_id: familyMemberId,
-      expense_type: expenseType,
-      installment_group_id: null,
-      installment_current: current,
-      installment_total: Math.min(60, total),
-      amount,
-      is_sample: false,
-    });
+    const groupId = total > current ? randomUUID() : null;
+    for (let parcel = current; parcel <= total; parcel += 1) {
+      const monthOffset = parcel - current;
+      rowsToInsert.push({
+        user_id: userId,
+        purchase_date: item.purchase_date,
+        invoice_month: addMonths(params.invoice_month, monthOffset),
+        description,
+        category,
+        owner_type: ownerType,
+        family_member_id: familyMemberId,
+        expense_type: expenseType,
+        installment_group_id: groupId,
+        installment_current: parcel,
+        installment_total: Math.min(60, total),
+        amount,
+        is_sample: false,
+      });
+    }
   }
 
-  // Busca lançamentos já existentes na fatura para evitar duplicidades ao reimportar
+  const targetMonths = Array.from(new Set(rowsToInsert.map((r) => r.invoice_month)));
+
+  // Busca lançamentos já existentes nos meses afetados para evitar duplicidades ao reimportar
   const { data: existingRows, error: fetchErr } = await supabase
     .from('credit_card_expenses')
-    .select('purchase_date, description, amount, installment_current, installment_total')
+    .select('invoice_month, purchase_date, description, amount, installment_current, installment_total')
     .eq('user_id', userId)
-    .eq('invoice_month', params.invoice_month);
+    .in('invoice_month', targetMonths);
 
   if (fetchErr) {
     return { ok: false, error: `Erro ao verificar lançamentos existentes: ${fetchErr.message}` };
   }
 
-  const existingFingerprints = (existingRows ?? []).map((r) =>
-    buildCardImportFingerprint({
-      purchase_date: r.purchase_date,
-      description: r.description,
-      amount: Number(r.amount),
-      installment_current: Number(r.installment_current),
-      installment_total: Number(r.installment_total),
-    })
+  const existingFingerprints = (existingRows ?? []).map(
+    (r) =>
+      `${r.invoice_month}|` +
+      buildCardImportFingerprint({
+        purchase_date: r.purchase_date,
+        description: r.description,
+        amount: Number(r.amount),
+        installment_current: Number(r.installment_current),
+        installment_total: Number(r.installment_total),
+      })
   );
 
-  // Soma por (data + descrição) caso uma compra já tenha sido dividida entre pessoas
+  // Soma por (mês + data + descrição) caso uma compra já tenha sido dividida entre pessoas
   const existingSumByDateDesc = new Map<string, number>();
   for (const r of existingRows ?? []) {
-    const key = `${r.purchase_date}|${normalizeImportKeyText(r.description)}`;
+    const key = `${r.invoice_month}|${r.purchase_date}|${normalizeImportKeyText(r.description)}`;
     existingSumByDateDesc.set(
       key,
       roundMoney((existingSumByDateDesc.get(key) ?? 0) + Number(r.amount))
@@ -288,10 +305,10 @@ export async function importCardExpensesAction(params: {
 
   const { toInsert, skippedCount } = filterNewImportItems(
     rowsToInsert,
-    (item) => buildCardImportFingerprint(item),
+    (item) => `${item.invoice_month}|${buildCardImportFingerprint(item)}`,
     existingFingerprints,
     (item) => {
-      const key = `${item.purchase_date}|${normalizeImportKeyText(item.description)}`;
+      const key = `${item.invoice_month}|${item.purchase_date}|${normalizeImportKeyText(item.description)}`;
       const existingSum = existingSumByDateDesc.get(key);
       return (
         existingSum !== undefined && Math.abs(existingSum - Number(item.amount)) <= 0.01
@@ -542,6 +559,32 @@ export async function toggleMyCardInvoicePaidAction(input: {
       ? input.paid_date
       : new Date().toISOString().slice(0, 10)
     : null;
+
+  if (input.paid) {
+    // Marca apenas compras próprias ainda em aberto (preserva datas de compras já pagas antes)
+    const { error: expErr } = await supabase
+      .from('credit_card_expenses')
+      .update({ is_paid: true, paid_date: paidDate })
+      .eq('user_id', userId)
+      .eq('invoice_month', input.invoice_month)
+      .eq('owner_type', 'self')
+      .eq('is_paid', false);
+
+    if (expErr) {
+      return { ok: false, error: `Erro ao marcar compras como pagas: ${expErr.message}` };
+    }
+  } else {
+    const { error: expErr } = await supabase
+      .from('credit_card_expenses')
+      .update({ is_paid: false, paid_date: null })
+      .eq('user_id', userId)
+      .eq('invoice_month', input.invoice_month)
+      .eq('owner_type', 'self');
+
+    if (expErr) {
+      return { ok: false, error: `Erro ao reabrir compras do mês: ${expErr.message}` };
+    }
+  }
 
   const { error } = await supabase.from('credit_card_invoice_status').upsert(
     {

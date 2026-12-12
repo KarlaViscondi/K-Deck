@@ -23,6 +23,14 @@ export function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+export function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
 export function parseMoneyInput(raw: string | number | null | undefined): number {
   if (typeof raw === 'number') {
     return Number.isFinite(raw) ? roundMoney(raw) : NaN;

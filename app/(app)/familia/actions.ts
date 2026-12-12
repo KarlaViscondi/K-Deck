@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireAuth } from '@/lib/data';
-import { parseMoneyInput } from '@/lib/formatters';
+import { formatBRL, parseMoneyInput, roundMoney } from '@/lib/formatters';
 import { isValidMonthRef } from '@/lib/months';
 
 export type ActionResult = {
@@ -38,6 +38,40 @@ export async function addFamilyPaymentAction(input: {
   }
   if (!Number.isFinite(amount) || amount <= 0) {
     return { ok: false, error: 'Informe um valor recebido maior que zero.' };
+  }
+
+  const [{ data: memberExpenses }, { data: memberPayments }] = await Promise.all([
+    supabase
+      .from('credit_card_expenses')
+      .select('amount')
+      .eq('user_id', userId)
+      .eq('invoice_month', input.invoice_month)
+      .eq('owner_type', 'family')
+      .eq('family_member_id', input.family_member_id),
+    supabase
+      .from('family_payments')
+      .select('amount')
+      .eq('user_id', userId)
+      .eq('invoice_month', input.invoice_month)
+      .eq('family_member_id', input.family_member_id),
+  ]);
+
+  const totalSpent = roundMoney(
+    (memberExpenses ?? []).reduce((acc, r) => acc + Number(r.amount), 0)
+  );
+  const totalPaid = roundMoney(
+    (memberPayments ?? []).reduce((acc, r) => acc + Number(r.amount), 0)
+  );
+  const pending = roundMoney(Math.max(0, totalSpent - totalPaid));
+
+  if (pending <= 0.009) {
+    return { ok: false, error: 'Este familiar já está quitado neste mês.' };
+  }
+  if (amount > pending + 0.009) {
+    return {
+      ok: false,
+      error: `O valor informado (${formatBRL(amount)}) excede o saldo pendente de ${formatBRL(pending)}.`,
+    };
   }
 
   const { error } = await supabase.from('family_payments').insert({

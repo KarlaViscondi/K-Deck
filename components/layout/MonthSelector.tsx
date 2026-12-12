@@ -26,6 +26,17 @@ export function MonthSelector() {
 
   return (
     <div className={styles.wrapper} aria-label="Seletor global de mês">
+      {currentMonth !== todayMonth && (
+        <button
+          type="button"
+          className={styles.todayBtn}
+          onClick={() => navigateToMonth(todayMonth)}
+          title="Voltar para o mês atual"
+        >
+          Hoje
+        </button>
+      )}
+
       <button
         type="button"
         className={styles.navBtn}
@@ -48,17 +59,6 @@ export function MonthSelector() {
       >
         <ChevronRight size={18} />
       </button>
-
-      {currentMonth !== todayMonth && (
-        <button
-          type="button"
-          className={styles.todayBtn}
-          onClick={() => navigateToMonth(todayMonth)}
-          title="Voltar para o mês atual"
-        >
-          Hoje
-        </button>
-      )}
     </div>
   );
 }

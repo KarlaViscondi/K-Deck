@@ -43,6 +43,7 @@ export default function FamiliaClient({
 }) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [payModalMember, setPayModalMember] = useState<FamilyMemberSettlement | null>(null);
@@ -66,6 +67,7 @@ export default function FamiliaClient({
       payment_date: getTodayIsoBR(),
       notes: '',
     });
+    setModalError(null);
     setFeedback(null);
   }
 
@@ -73,6 +75,7 @@ export default function FamiliaClient({
     e.preventDefault();
     if (!payModalMember) return;
     setFeedback(null);
+    setModalError(null);
 
     startTransition(async () => {
       const res = await addFamilyPaymentAction({
@@ -84,7 +87,7 @@ export default function FamiliaClient({
       });
 
       if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao registrar pagamento.' });
+        setModalError(res.error ?? 'Erro ao registrar pagamento.');
         return;
       }
 
@@ -135,9 +138,13 @@ export default function FamiliaClient({
           </p>
         </div>
 
-        <Badge variant={invoice.status === 'ready' ? 'positive' : 'warning'}>
-          {invoice.status === 'ready' ? <CheckCircle2 size={14} /> : <Clock size={14} />}
-          Fatura: {invoice.statusLabel}
+        <Badge variant={invoice.overallStatus === 'settled' ? 'positive' : 'warning'}>
+          {invoice.overallStatus === 'settled' ? (
+            <CheckCircle2 size={14} />
+          ) : (
+            <Clock size={14} />
+          )}
+          Fatura: {invoice.overallStatusLabel}
         </Badge>
       </div>
 
@@ -255,6 +262,12 @@ export default function FamiliaClient({
                     type="button"
                     className="btn btn-positive btn-sm"
                     onClick={() => openPaymentModal(item)}
+                    disabled={item.pendingBalance <= 0.009}
+                    title={
+                      item.pendingBalance <= 0.009
+                        ? 'Nenhum valor pendente para receber neste mês'
+                        : 'Registrar recebimento via Pix'
+                    }
                   >
                     <PlusCircle size={15} />
                     Registrar Pix recebido
@@ -357,6 +370,7 @@ export default function FamiliaClient({
       >
         {payModalMember && (
           <form onSubmit={handleSavePayment} className={styles.form}>
+            {modalError && <div className="alert alert-danger">{modalError}</div>}
             <div className={styles.modalHint}>
               Total no mês: <strong>{formatBRL(payModalMember.totalSpent)}</strong> · Falta
               receber:{' '}

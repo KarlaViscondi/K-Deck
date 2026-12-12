@@ -1,8 +1,15 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { requireAuth } from '@/lib/data';
-import { parseMoneyInput, roundMoney } from '@/lib/formatters';
+import {
+  requireAuth,
+  getOrCreateUserSettings,
+  getSavingsBoxes,
+  getSavingsTransactions,
+} from '@/lib/data';
+import { calculateSavingsBoxSummary } from '@/lib/calculations';
+import { formatBRL, parseMoneyInput, roundMoney } from '@/lib/formatters';
+import { getTodayIsoBR } from '@/lib/months';
 import type { SavingsTxType } from '@/lib/types';
 
 export type ActionResult = {
@@ -251,11 +258,42 @@ export async function addSavingsTransactionAction(input: {
     return { ok: false, error: 'Informe um valor maior que zero.' };
   }
 
+  const txType: SavingsTxType =
+    input.tx_type === 'withdrawal' ? 'withdrawal' : 'deposit';
+
+  if (txType === 'withdrawal') {
+    const [settings, boxes, allTxs] = await Promise.all([
+      getOrCreateUserSettings(supabase, userId),
+      getSavingsBoxes(supabase, userId),
+      getSavingsTransactions(supabase, userId),
+    ]);
+    const targetBox = boxes.find((b) => b.id === input.box_id);
+    if (!targetBox) {
+      return { ok: false, error: 'Caixinha não encontrada.' };
+    }
+    const boxTxs = allTxs.filter((t) => t.box_id === input.box_id);
+    const refDate =
+      input.transaction_date > getTodayIsoBR() ? input.transaction_date : getTodayIsoBR();
+    const summary = calculateSavingsBoxSummary(
+      targetBox,
+      boxTxs,
+      settings.cdi_annual_rate,
+      refDate
+    );
+
+    if (amount > summary.currentBalance + 0.009) {
+      return {
+        ok: false,
+        error: `Saldo insuficiente nesta caixinha. Disponível para resgate: ${formatBRL(summary.currentBalance)}.`,
+      };
+    }
+  }
+
   const { error } = await supabase.from('savings_transactions').insert({
     user_id: userId,
     box_id: input.box_id,
     transaction_date: input.transaction_date,
-    tx_type: input.tx_type === 'withdrawal' ? 'withdrawal' : 'deposit',
+    tx_type: txType,
     amount,
     notes: input.notes.trim(),
     is_sample: false,

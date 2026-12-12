@@ -48,8 +48,8 @@
 
 .todayBtn {
   padding: 4px 10px;
-  margin-left: 2px;
-  margin-right: 4px;
+  margin-left: 4px;
+  margin-right: 2px;
   border-radius: var(--radius-full);
   border: 1px solid var(--accent-border);
   background: var(--accent-bg);

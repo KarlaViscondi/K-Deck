@@ -110,6 +110,8 @@ create table if not exists public.credit_card_expenses (
   installment_current smallint not null default 1 check (installment_current >= 1),
   installment_total smallint not null default 1 check (installment_total >= installment_current),
   amount numeric(12, 2) not null check (amount > 0),
+  is_paid boolean not null default false,
+  paid_date date null,
   is_sample boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),

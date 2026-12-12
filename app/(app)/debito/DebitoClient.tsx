@@ -17,7 +17,7 @@ import {
   type DebitHouseholdMode,
 } from './actions';
 import { ImportDebitModal } from './ImportDebitModal';
-import { formatBRL, formatDateBR } from '@/lib/formatters';
+import { formatBRL, formatDateBR, normalizeSearchText } from '@/lib/formatters';
 import { formatMonthLong, formatMonthShort, getTodayIsoBR } from '@/lib/months';
 import {
   DEBIT_CATEGORIES,
@@ -56,6 +56,7 @@ export default function DebitoClient({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<'all' | 'expense' | 'income'>('all');
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
@@ -95,12 +96,12 @@ export default function DebitoClient({
   const netBalance = totalIncome - totalExpenses;
 
   const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
+    const term = normalizeSearchText(search);
     return transactions.filter((t) => {
       if (typeFilter !== 'all' && t.tx_type !== typeFilter) return false;
       if (term) {
-        const matchDesc = t.description.toLowerCase().includes(term);
-        const matchCat = t.category.toLowerCase().includes(term);
+        const matchDesc = normalizeSearchText(t.description).includes(term);
+        const matchCat = normalizeSearchText(t.category).includes(term);
         if (!matchDesc && !matchCat) return false;
       }
       return true;
@@ -109,6 +110,7 @@ export default function DebitoClient({
 
   function openCreate() {
     setForm(emptyForm());
+    setModalError(null);
     setFeedback(null);
     setModalOpen(true);
   }
@@ -127,6 +129,7 @@ export default function DebitoClient({
       existing_bill_id: '',
       bill_type: 'fixed',
     });
+    setModalError(null);
     setFeedback(null);
     setModalOpen(true);
   }
@@ -134,10 +137,11 @@ export default function DebitoClient({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFeedback(null);
+    setModalError(null);
     startTransition(async () => {
       const res = await saveDebitTransactionAction(form);
       if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao salvar lançamento.' });
+        setModalError(res.error ?? 'Erro ao salvar lançamento.');
         return;
       }
       setModalOpen(false);
@@ -191,7 +195,7 @@ export default function DebitoClient({
         <div className={styles.summaryCard}>
           <span className={styles.summaryLabel}>Saídas no Débito / Pix</span>
           <strong className={`${styles.summaryValue} money text-warning`}>
-            - {formatBRL(totalExpenses)}
+            {totalExpenses > 0 ? formatBRL(-totalExpenses) : formatBRL(0)}
           </strong>
           <span className={styles.summarySub}>
             {transactions.filter((t) => t.tx_type === 'expense').length} saída(s)
@@ -303,7 +307,7 @@ export default function DebitoClient({
                         isIncome ? 'text-positive' : 'text-warning'
                       }`}
                     >
-                      {isIncome ? '+' : '-'} {formatBRL(tx.amount)}
+                      {isIncome ? `+${formatBRL(tx.amount)}` : formatBRL(-tx.amount)}
                     </strong>
                     <div className={styles.rowActions}>
                       <button
@@ -353,6 +357,7 @@ export default function DebitoClient({
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSubmit} className={styles.form}>
+          {modalError && <div className="alert alert-danger">{modalError}</div>}
           {!form.id && (
             <div className="field">
               <label htmlFor="deb-class">Classificação</label>

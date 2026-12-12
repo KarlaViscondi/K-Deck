@@ -30,12 +30,14 @@ import { SplitExpenseModal } from './SplitExpenseModal';
 import {
   formatBRL,
   formatDateBR,
+  normalizeSearchText,
   parseMoneyInput,
   recalculateSplitAmounts,
   roundMoney,
   splitAmountEqually,
 } from '@/lib/formatters';
 import { formatMonthLong, getTodayIsoBR } from '@/lib/months';
+import { suggestInvoiceMonth } from '@/lib/statement-import';
 import {
   CARD_CATEGORIES,
   type CardExpenseType,
@@ -87,12 +89,15 @@ export default function CartaoClient({
 }) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [ownerFilter, setOwnerFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [splitTarget, setSplitTarget] = useState<CreditCardExpense | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CreditCardExpense | null>(null);
+  const [payConfirmOpen, setPayConfirmOpen] = useState(false);
+  const [payConfirmDate, setPayConfirmDate] = useState(() => getTodayIsoBR());
   const [splitMap, setSplitMap] = useState<
     Record<string, { checked: boolean; amountText: string }>
   >({});
@@ -120,30 +125,34 @@ export default function CartaoClient({
     return familyMembers.filter((m) => m.is_active || usedIds.has(m.id));
   }, [familyMembers, expenses]);
 
-  const emptyForm = (): CardFormState => ({
-    purchase_date: getTodayIsoBR(),
-    invoice_month: monthRef,
-    description: '',
-    category: CARD_CATEGORIES[1],
-    ownerValue: 'self',
-    expense_type: 'variable',
-    installment_current: 1,
-    installment_total: 1,
-    amount: '',
-  });
+  const emptyForm = (): CardFormState => {
+    const today = getTodayIsoBR();
+    const suggested = suggestInvoiceMonth([today], closingDay) ?? monthRef;
+    return {
+      purchase_date: today,
+      invoice_month: suggested,
+      description: '',
+      category: CARD_CATEGORIES[1],
+      ownerValue: 'self',
+      expense_type: 'variable',
+      installment_current: 1,
+      installment_total: 1,
+      amount: '',
+    };
+  };
 
   const [form, setForm] = useState<CardFormState>(emptyForm);
 
   const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
+    const term = normalizeSearchText(search);
     return expenses.filter((exp) => {
       if (ownerFilter === 'self' && exp.owner_type !== 'self') return false;
       if (ownerFilter !== 'all' && ownerFilter !== 'self' && exp.family_member_id !== ownerFilter) {
         return false;
       }
       if (term) {
-        const matchDesc = exp.description.toLowerCase().includes(term);
-        const matchCat = exp.category.toLowerCase().includes(term);
+        const matchDesc = normalizeSearchText(exp.description).includes(term);
+        const matchCat = normalizeSearchText(exp.category).includes(term);
         if (!matchDesc && !matchCat) return false;
       }
       return true;
@@ -162,6 +171,7 @@ export default function CartaoClient({
   function openCreate() {
     setForm(emptyForm());
     setSplitMap({});
+    setModalError(null);
     setFeedback(null);
     setModalOpen(true);
   }
@@ -206,6 +216,7 @@ export default function CartaoClient({
       amount: String(exp.amount).replace('.', ','),
     });
     setSplitMap({});
+    setModalError(null);
     setFeedback(null);
     setModalOpen(true);
   }
@@ -267,6 +278,14 @@ export default function CartaoClient({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFeedback(null);
+    setModalError(null);
+
+    if (form.installment_current > form.installment_total) {
+      setModalError(
+        `A parcela atual (${form.installment_current}) não pode ser maior que o total (${form.installment_total}).`
+      );
+      return;
+    }
 
     if (form.ownerValue === 'split') {
       const participants = [
@@ -309,7 +328,7 @@ export default function CartaoClient({
             });
 
         if (!res.ok) {
-          setFeedback({ type: 'err', text: res.error ?? 'Erro ao dividir compra.' });
+          setModalError(res.error ?? 'Erro ao dividir compra.');
           return;
         }
 
@@ -338,7 +357,7 @@ export default function CartaoClient({
       });
 
       if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao salvar compra.' });
+        setModalError(res.error ?? 'Erro ao salvar compra.');
         return;
       }
 
@@ -366,16 +385,39 @@ export default function CartaoClient({
   }
 
   function handleToggleMyPartPaid() {
+    if (!invoiceCashflow.myPartPaid) {
+      setPayConfirmDate(getTodayIsoBR());
+      setPayConfirmOpen(true);
+      return;
+    }
     setFeedback(null);
     startTransition(async () => {
       const res = await toggleMyCardInvoicePaidAction({
         invoice_month: monthRef,
-        paid: !invoiceCashflow.myPartPaid,
-        paid_date: getTodayIsoBR(),
+        paid: false,
+        paid_date: null,
+      });
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao desfazer pagamento.' });
+      } else {
+        setFeedback({ type: 'ok', text: res.message ?? 'Atualizado.' });
+      }
+    });
+  }
+
+  function handleConfirmPayMyPart(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await toggleMyCardInvoicePaidAction({
+        invoice_month: monthRef,
+        paid: true,
+        paid_date: payConfirmDate,
       });
       if (!res.ok) {
         setFeedback({ type: 'err', text: res.error ?? 'Erro ao confirmar pagamento.' });
       } else {
+        setPayConfirmOpen(false);
         setFeedback({ type: 'ok', text: res.message ?? 'Atualizado.' });
       }
     });
@@ -594,15 +636,20 @@ export default function CartaoClient({
                   ? settlementByMemberId.get(exp.family_member_id)
                   : null;
 
+              const isSelfItemPaid =
+                exp.is_paid !== undefined ? Boolean(exp.is_paid) : invoiceCashflow.myPartPaid;
+
               const isItemPaid =
                 exp.owner_type === 'self'
-                  ? invoiceCashflow.myPartPaid
+                  ? isSelfItemPaid
                   : memberSettlement?.status === 'paid';
 
               const itemStatusLabel =
                 exp.owner_type === 'self'
-                  ? invoiceCashflow.myPartPaid
-                    ? 'Pago'
+                  ? isSelfItemPaid
+                    ? exp.paid_date
+                      ? `Pago (${formatDateBR(exp.paid_date)})`
+                      : 'Pago'
                     : 'A pagar'
                   : memberSettlement?.status === 'paid'
                     ? 'Quitado (Família)'
@@ -695,6 +742,7 @@ export default function CartaoClient({
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSubmit} className={styles.form}>
+          {modalError && <div className="alert alert-danger">{modalError}</div>}
           <div className="field">
             <label htmlFor="card-desc">Descrição</label>
             <input
@@ -851,7 +899,17 @@ export default function CartaoClient({
                 className="input"
                 required
                 value={form.purchase_date}
-                onChange={(e) => setForm({ ...form, purchase_date: e.target.value })}
+                onChange={(e) => {
+                  const nextDate = e.target.value;
+                  const suggested = !form.id
+                    ? suggestInvoiceMonth([nextDate], closingDay)
+                    : null;
+                  setForm((prev) => ({
+                    ...prev,
+                    purchase_date: nextDate,
+                    invoice_month: suggested ?? prev.invoice_month,
+                  }));
+                }}
               />
             </div>
 
@@ -920,10 +978,10 @@ export default function CartaoClient({
                 value={form.installment_current}
                 onChange={(e) => {
                   const cur = Math.max(1, Number(e.target.value) || 1);
+                  if (modalError) setModalError(null);
                   setForm((prev) => ({
                     ...prev,
                     installment_current: cur,
-                    installment_total: Math.max(prev.installment_total, cur),
                   }));
                 }}
               />
@@ -934,22 +992,27 @@ export default function CartaoClient({
               <input
                 id="card-parcel-tot"
                 type="number"
-                min={form.installment_current}
+                min={1}
                 max={60}
                 className="input"
                 value={form.installment_total}
-                onChange={(e) =>
+                onChange={(e) => {
+                  if (modalError) setModalError(null);
                   setForm({
                     ...form,
-                    installment_total: Math.max(
-                      form.installment_current,
-                      Number(e.target.value) || 1
-                    ),
-                  })
-                }
+                    installment_total: Math.max(1, Number(e.target.value) || 1),
+                  });
+                }}
               />
             </div>
           </div>
+
+          {form.installment_current > form.installment_total && (
+            <div className="alert alert-danger">
+              Parcela atual ({form.installment_current}) maior que o total de parcelas (
+              {form.installment_total}). Ajuste antes de salvar.
+            </div>
+          )}
 
           {!form.id && parcelsToGenerate > 1 && (
             <div className="alert alert-info">
@@ -964,7 +1027,11 @@ export default function CartaoClient({
             <button type="button" className="btn" onClick={() => setModalOpen(false)}>
               Cancelar
             </button>
-            <button type="submit" className="btn btn-primary" disabled={isPending}>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={isPending || form.installment_current > form.installment_total}
+            >
               {isPending ? 'Salvando...' : form.id ? 'Salvar alterações' : 'Lançar compra'}
             </button>
           </div>
@@ -995,6 +1062,42 @@ export default function CartaoClient({
           setFeedback({ type: 'ok', text: msg });
         }}
       />
+
+      {/* Modal Confirmar Pagamento com Data */}
+      <Modal
+        open={payConfirmOpen}
+        title="Confirmar pagamento da sua parte"
+        onClose={() => setPayConfirmOpen(false)}
+      >
+        <form onSubmit={handleConfirmPayMyPart} className={styles.modalForm}>
+          <p className={styles.deleteText}>
+            Escolha a data em que você pagou a sua parte da fatura de{' '}
+            <strong>{formatMonthLong(monthRef)}</strong>. Apenas suas compras ainda em aberto serão
+            marcadas como pagas.
+          </p>
+
+          <div className="field">
+            <label htmlFor="card-pay-date">Data do pagamento</label>
+            <input
+              id="card-pay-date"
+              type="date"
+              className="input"
+              value={payConfirmDate}
+              onChange={(e) => setPayConfirmDate(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className={styles.modalFooter}>
+            <button type="button" className="btn" onClick={() => setPayConfirmOpen(false)}>
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-positive" disabled={isPending}>
+              {isPending ? 'Confirmando...' : 'Confirmar pagamento'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Modal Excluir Parcelamento */}
       <Modal

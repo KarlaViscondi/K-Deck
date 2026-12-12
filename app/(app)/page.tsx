@@ -32,7 +32,14 @@ import {
   calculateSavingsBoxSummary,
 } from '@/lib/calculations';
 import { formatBRL, formatPercent, roundMoney } from '@/lib/formatters';
-import { formatMonthLong, getTodayIsoBR, resolveMonthParam } from '@/lib/months';
+import {
+  clampDayToMonth,
+  compareMonths,
+  formatMonthLong,
+  getCurrentMonthRef,
+  getTodayIsoBR,
+  resolveMonthParam,
+} from '@/lib/months';
 import { Badge } from '@/components/ui/Badge';
 import { BudgetCompositionChart } from '@/components/charts/BudgetCompositionChart';
 import { InvoiceSplitChart } from '@/components/charts/InvoiceSplitChart';
@@ -83,12 +90,24 @@ export default async function DashboardPage({
       .reduce((acc, t) => acc + t.amount, 0)
   );
 
-  const budget = calculateRealBudget(settings.monthly_salary, householdBills, cardExpenses);
+  const hasAnyActivity =
+    householdBills.length > 0 ||
+    cardExpenses.length > 0 ||
+    debitTransactions.length > 0;
+  const effectiveSalary = hasAnyActivity ? settings.monthly_salary : 0;
+
+  const budget = calculateRealBudget(effectiveSalary, householdBills, cardExpenses);
   const availableAfterAll = roundMoney(
     budget.freeBalance + debitIncomeTotal - debitExpensesTotal
   );
 
   const todayIso = getTodayIsoBR();
+  const currentMonth = getCurrentMonthRef();
+  const caixinhaRefDate =
+    compareMonths(monthRef, currentMonth) < 0
+      ? clampDayToMonth(monthRef, 31)
+      : todayIso;
+
   const txByBox = new Map<string, typeof savingsTransactions>();
   for (const tx of savingsTransactions) {
     const list = txByBox.get(tx.box_id) ?? [];
@@ -100,7 +119,7 @@ export default async function DashboardPage({
       box,
       txByBox.get(box.id) ?? [],
       settings.cdi_annual_rate,
-      todayIso
+      caixinhaRefDate
     )
   );
   const savingsTotalBalance = roundMoney(
@@ -130,15 +149,17 @@ export default async function DashboardPage({
           ? 'neutral'
           : 'positive';
 
-  const budgetBadgeVariant =
-    budget.status === 'danger'
+  const budgetBadgeVariant = !hasAnyActivity
+    ? 'neutral'
+    : budget.status === 'danger'
       ? 'danger'
       : budget.status === 'warning'
         ? 'warning'
         : 'positive';
 
-  const budgetStatusLabel =
-    budget.status === 'danger'
+  const budgetStatusLabel = !hasAnyActivity
+    ? 'Sem lançamentos'
+    : budget.status === 'danger'
       ? 'Déficit no mês'
       : budget.status === 'warning'
         ? 'Orçamento apertado'
@@ -216,8 +237,12 @@ export default async function DashboardPage({
               {formatBRL(availableAfterAll)}
             </strong>
             <span className={styles.kpiMeta}>
-              Salário + Entradas ({formatBRL(debitIncomeTotal)}) − Gastos (
-              {formatBRL(budget.totalMyExpenses + debitExpensesTotal)})
+              Salário + Entradas (<span className="money">{formatBRL(debitIncomeTotal)}</span>) −
+              Gastos (
+              <span className="money">
+                {formatBRL(budget.totalMyExpenses + debitExpensesTotal)}
+              </span>
+              )
             </span>
           </div>
 
@@ -287,8 +312,8 @@ export default async function DashboardPage({
               {formatBRL(budget.householdTotal)}
             </strong>
             <span className={styles.kpiMeta}>
-              Pago: {formatBRL(budget.householdPaid)} · Pendente:{' '}
-              {formatBRL(budget.householdPending)}
+              Pago: <span className="money">{formatBRL(budget.householdPaid)}</span> · Pendente:{' '}
+              <span className="money">{formatBRL(budget.householdPending)}</span>
             </span>
           </div>
 
@@ -296,7 +321,8 @@ export default async function DashboardPage({
             <span className={styles.kpiLabel}>Minha Parte no Cartão</span>
             <strong className={`${styles.kpiValue} money`}>{formatBRL(budget.myCardTotal)}</strong>
             <span className={styles.kpiMeta}>
-              Fixas: {formatBRL(budget.myCardFixed)} · Variáveis: {formatBRL(budget.myCardVariable)}
+              Fixas: <span className="money">{formatBRL(budget.myCardFixed)}</span> · Variáveis:{' '}
+              <span className="money">{formatBRL(budget.myCardVariable)}</span>
             </span>
           </div>
 
@@ -524,7 +550,9 @@ export default async function DashboardPage({
           <div className={styles.kpiBox}>
             <span className={styles.kpiLabel}>Saídas no Débito / Pix</span>
             <strong className={`${styles.kpiValue} money text-warning`}>
-              - {formatBRL(debitExpensesTotal)}
+              {debitExpensesTotal > 0
+                ? formatBRL(-debitExpensesTotal)
+                : formatBRL(0)}
             </strong>
             <span className={styles.kpiMeta}>
               {debitTransactions.filter((t) => t.tx_type === 'expense').length} saída(s)
