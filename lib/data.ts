@@ -1,0 +1,317 @@
+import { redirect } from 'next/navigation';
+import { createClient } from '@/utils/supabase/server';
+import { getCurrentMonthRef } from './months';
+import type {
+  CreditCardExpense,
+  CreditCardInvoiceStatus,
+  DebitTransaction,
+  FamilyMember,
+  FamilyPayment,
+  HouseholdBill,
+  SavingsBox,
+  SavingsTransaction,
+  UserSettings,
+  VaExpense,
+} from './types';
+
+export async function requireAuth() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getClaims();
+
+  const userId = data?.claims?.sub;
+  if (error || !userId) {
+    redirect('/login');
+  }
+
+  const email = typeof data?.claims?.email === 'string' ? data.claims.email : '';
+  return { supabase, userId, email };
+}
+
+function normalizeSettings(row: Record<string, unknown>, userId: string): UserSettings {
+  return {
+    user_id: String(row.user_id ?? userId),
+    monthly_salary: Number(row.monthly_salary ?? 0),
+    monthly_va_credit: Number(row.monthly_va_credit ?? 0),
+    va_initial_balance: Number(row.va_initial_balance ?? 0),
+    va_start_month: String(row.va_start_month ?? getCurrentMonthRef()),
+    pix_key: String(row.pix_key ?? ''),
+    self_color: String(row.self_color ?? '#38bdf8'),
+    card_closing_day: Number(row.card_closing_day ?? 10),
+    card_due_day: Number(row.card_due_day ?? 17),
+    cdi_annual_rate: Number(row.cdi_annual_rate ?? 14.15),
+    hide_savings_values: Boolean(row.hide_savings_values ?? false),
+  };
+}
+
+/**
+ * Busca user_settings ou cria automaticamente no primeiro acesso pós-cadastro,
+ * garantindo que o Dashboard e as demais páginas nunca quebrem antes do usuário salvar.
+ */
+export async function getOrCreateUserSettings(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string
+): Promise<UserSettings> {
+  const { data: existing } = await supabase
+    .from('user_settings')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (existing) {
+    return normalizeSettings(existing, userId);
+  }
+
+  const defaultRow = {
+    user_id: userId,
+    monthly_salary: 0,
+    monthly_va_credit: 0,
+    va_initial_balance: 0,
+    va_start_month: getCurrentMonthRef(),
+    pix_key: '',
+    self_color: '#38bdf8',
+    card_closing_day: 10,
+    card_due_day: 17,
+    cdi_annual_rate: 14.15,
+    hide_savings_values: false,
+  };
+
+  const { data: created } = await supabase
+    .from('user_settings')
+    .upsert(defaultRow, { onConflict: 'user_id', ignoreDuplicates: true })
+    .select('*')
+    .maybeSingle();
+
+  return normalizeSettings(created ?? defaultRow, userId);
+}
+
+export async function getFamilyMembers(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string
+): Promise<FamilyMember[]> {
+  const { data } = await supabase
+    .from('family_members')
+    .select('*')
+    .eq('user_id', userId)
+    .order('is_active', { ascending: false })
+    .order('name', { ascending: true });
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    user_id: row.user_id,
+    name: row.name,
+    color: row.color,
+    is_active: Boolean(row.is_active),
+    is_sample: Boolean(row.is_sample),
+  }));
+}
+
+export async function getHouseholdBillsForMonth(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  monthRef: string
+): Promise<HouseholdBill[]> {
+  const { data } = await supabase
+    .from('household_bills')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('month_ref', monthRef)
+    .order('due_date', { ascending: true })
+    .order('created_at', { ascending: true });
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    user_id: row.user_id,
+    month_ref: row.month_ref,
+    due_date: row.due_date,
+    description: row.description,
+    category: row.category,
+    bill_type: row.bill_type,
+    amount: Number(row.amount),
+    status: row.status,
+    is_sample: Boolean(row.is_sample),
+  }));
+}
+
+export async function getCardExpensesForMonth(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  monthRef: string
+): Promise<CreditCardExpense[]> {
+  const { data } = await supabase
+    .from('credit_card_expenses')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('invoice_month', monthRef)
+    .order('purchase_date', { ascending: false })
+    .order('created_at', { ascending: false });
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    user_id: row.user_id,
+    purchase_date: row.purchase_date,
+    invoice_month: row.invoice_month,
+    description: row.description,
+    category: row.category,
+    owner_type: row.owner_type,
+    family_member_id: row.family_member_id,
+    expense_type: row.expense_type,
+    installment_group_id: row.installment_group_id,
+    installment_current: Number(row.installment_current),
+    installment_total: Number(row.installment_total),
+    amount: Number(row.amount),
+    is_sample: Boolean(row.is_sample),
+  }));
+}
+
+export async function getCardInvoiceStatusForMonth(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  monthRef: string
+): Promise<CreditCardInvoiceStatus> {
+  const { data } = await supabase
+    .from('credit_card_invoice_status')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('invoice_month', monthRef)
+    .maybeSingle();
+
+  if (!data) {
+    return {
+      user_id: userId,
+      invoice_month: monthRef,
+      my_part_paid: false,
+      paid_date: null,
+    };
+  }
+
+  return {
+    id: data.id,
+    user_id: data.user_id,
+    invoice_month: data.invoice_month,
+    my_part_paid: Boolean(data.my_part_paid),
+    paid_date: data.paid_date ?? null,
+  };
+}
+
+export async function getFamilyPaymentsForMonth(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  monthRef: string
+): Promise<FamilyPayment[]> {
+  const { data } = await supabase
+    .from('family_payments')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('invoice_month', monthRef)
+    .order('payment_date', { ascending: false })
+    .order('created_at', { ascending: false });
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    user_id: row.user_id,
+    family_member_id: row.family_member_id,
+    invoice_month: row.invoice_month,
+    payment_date: row.payment_date,
+    amount: Number(row.amount),
+    notes: row.notes ?? '',
+    is_sample: Boolean(row.is_sample),
+  }));
+}
+
+export async function getAllVaExpensesUpTo(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  maxMonthRef: string
+): Promise<VaExpense[]> {
+  const { data } = await supabase
+    .from('va_expenses')
+    .select('*')
+    .eq('user_id', userId)
+    .lte('month_ref', maxMonthRef)
+    .order('expense_date', { ascending: false })
+    .order('created_at', { ascending: false });
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    user_id: row.user_id,
+    expense_date: row.expense_date,
+    month_ref: row.month_ref,
+    merchant: row.merchant,
+    category: row.category,
+    amount: Number(row.amount),
+    notes: row.notes ?? '',
+    is_sample: Boolean(row.is_sample),
+  }));
+}
+
+export async function getSavingsBoxes(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string
+): Promise<SavingsBox[]> {
+  const { data } = await supabase
+    .from('savings_boxes')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: true });
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    user_id: row.user_id,
+    name: row.name,
+    institution: row.institution ?? '',
+    cdi_percentage: Number(row.cdi_percentage ?? 100),
+    target_amount: row.target_amount !== null ? Number(row.target_amount) : null,
+    color: row.color ?? '#10b981',
+    is_sample: Boolean(row.is_sample),
+  }));
+}
+
+export async function getSavingsTransactions(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string
+): Promise<SavingsTransaction[]> {
+  const { data } = await supabase
+    .from('savings_transactions')
+    .select('*')
+    .eq('user_id', userId)
+    .order('transaction_date', { ascending: false })
+    .order('created_at', { ascending: false });
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    user_id: row.user_id,
+    box_id: row.box_id,
+    transaction_date: row.transaction_date,
+    tx_type: row.tx_type,
+    amount: Number(row.amount),
+    notes: row.notes ?? '',
+    is_sample: Boolean(row.is_sample),
+  }));
+}
+
+export async function getDebitTransactionsForMonth(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  monthRef: string
+): Promise<DebitTransaction[]> {
+  const { data } = await supabase
+    .from('debit_transactions')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('month_ref', monthRef)
+    .order('transaction_date', { ascending: false })
+    .order('created_at', { ascending: false });
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    user_id: row.user_id,
+    transaction_date: row.transaction_date,
+    month_ref: row.month_ref,
+    description: row.description,
+    category: row.category,
+    tx_type: row.tx_type,
+    amount: Number(row.amount),
+    notes: row.notes ?? '',
+    is_sample: Boolean(row.is_sample),
+  }));
+}

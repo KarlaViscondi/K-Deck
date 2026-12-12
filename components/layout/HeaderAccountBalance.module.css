@@ -1,0 +1,27 @@
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+.label {
+  display: none;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.value {
+  font-weight: 700;
+}
+
+@media (min-width: 640px) {
+  .label {
+    display: inline;
+  }
+}
