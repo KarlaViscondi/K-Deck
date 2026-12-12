@@ -4,9 +4,9 @@
   background: var(--bg-canvas);
 }
 
-/* Sidebar Desktop */
+/* Sidebar Desktop & Drawer Mobile */
 .sidebar {
-  display: none;
+  display: flex;
   width: var(--sidebar-width);
   flex-shrink: 0;
   background: var(--bg-sidebar);
@@ -16,17 +16,48 @@
   top: 0;
   bottom: 0;
   left: 0;
-  z-index: 40;
+  z-index: 70;
   padding: 20px 14px;
+  transform: translateX(-100%);
+  transition: transform 0.22s ease, width 0.22s ease;
+}
+
+.sidebarMobileOpen {
+  transform: translateX(0);
+  box-shadow: var(--shadow-lg);
+}
+
+.mobileBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(4, 4, 8, 0.7);
+  backdrop-filter: blur(2px);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 4px 8px 20px;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 6px 18px;
   border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 16px;
+}
+
+.brandCollapsed {
+  justify-content: center;
+  padding: 4px 0 18px;
+}
+
+.brandLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mobileCloseBtn {
+  display: inline-flex;
 }
 
 .brandIcon {
@@ -84,6 +115,16 @@
   color: var(--accent);
 }
 
+.sideLinkCollapsed {
+  justify-content: center;
+  padding: 11px;
+}
+
+.logoutBtnCollapsed {
+  justify-content: center;
+  padding: 10px;
+}
+
 .sideFooter {
   padding-top: 14px;
   border-top: 1px solid var(--border-subtle);
@@ -139,6 +180,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.menuToggleDesktop {
+  display: none;
+}
+
+.menuToggleMobile {
+  display: inline-flex;
 }
 
 .mobileBrand {
@@ -224,12 +279,34 @@
 
 @media (min-width: 960px) {
   .sidebar {
-    display: flex;
+    transform: translateX(0);
+    z-index: 40;
+  }
+
+  .sidebarCollapsed {
+    width: 74px;
+    padding: 20px 10px;
+    transform: translateX(0);
+  }
+
+  .mobileBackdrop,
+  .mobileCloseBtn,
+  .menuToggleMobile {
+    display: none;
+  }
+
+  .menuToggleDesktop {
+    display: inline-flex;
   }
 
   .mainColumn {
     margin-left: var(--sidebar-width);
     padding-bottom: 0;
+    transition: margin-left 0.22s ease;
+  }
+
+  .shellCollapsed .mainColumn {
+    margin-left: 74px;
   }
 
   .header {

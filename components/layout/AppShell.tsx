@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
@@ -13,6 +13,8 @@ import {
   PiggyBank,
   Settings,
   LogOut,
+  Menu,
+  X,
 } from 'lucide-react';
 import { MonthSelector } from './MonthSelector';
 import { HeaderAccountBalance } from './HeaderAccountBalance';
@@ -33,8 +35,12 @@ const NAV_ITEMS = [
 
 function NavLinks({
   variant,
+  collapsed = false,
+  onNavigate,
 }: {
   variant: 'sidebar' | 'bottom';
+  collapsed?: boolean;
+  onNavigate?: () => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -58,10 +64,14 @@ function NavLinks({
             <Link
               key={item.href}
               href={buildHref(item.href)}
-              className={`${styles.sideLink} ${isActive ? styles.sideLinkActive : ''}`}
+              onClick={onNavigate}
+              title={collapsed ? item.label : undefined}
+              className={`${styles.sideLink} ${isActive ? styles.sideLinkActive : ''} ${
+                collapsed ? styles.sideLinkCollapsed : ''
+              }`}
             >
               <Icon size={18} />
-              <span>{item.label}</span>
+              {!collapsed && <span>{item.label}</span>}
             </Link>
           );
         }
@@ -92,36 +102,91 @@ export function AppShell({
   initialAccountBalance?: number;
   children: ReactNode;
 }) {
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   return (
-    <div className={styles.shell}>
+    <div
+      className={`${styles.shell} ${
+        desktopCollapsed ? styles.shellCollapsed : ''
+      }`}
+    >
       <CaixinhasPrivacyBoot initialHideSavings={initialHideSavings} />
-      {/* Sidebar Desktop */}
-      <aside className={styles.sidebar}>
-        <div className={styles.brand}>
-          <KDeckLogo size={38} />
-          <div>
-            <div className={styles.brandTitle}>K-Deck</div>
-            <div className={styles.brandSub}>Finanças Pessoais</div>
-          </div>
+
+      {mobileOpen && (
+        <div
+          className={styles.mobileBackdrop}
+          onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Sidebar Desktop / Drawer Mobile */}
+      <aside
+        className={`${styles.sidebar} ${
+          mobileOpen ? styles.sidebarMobileOpen : ''
+        } ${desktopCollapsed ? styles.sidebarCollapsed : ''}`}
+      >
+        <div className={`${styles.brand} ${desktopCollapsed ? styles.brandCollapsed : ''}`}>
+          {!desktopCollapsed && (
+            <div className={styles.brandLeft}>
+              <KDeckLogo size={38} />
+              <div>
+                <div className={styles.brandTitle}>K-Deck</div>
+                <div className={styles.brandSub}>Finanças Pessoais</div>
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className={`btn btn-ghost btn-icon ${styles.menuToggleDesktop}`}
+            onClick={() => setDesktopCollapsed((prev) => !prev)}
+            aria-label={desktopCollapsed ? 'Expandir menu lateral' : 'Minimizar menu lateral'}
+            title={desktopCollapsed ? 'Expandir menu' : 'Minimizar menu'}
+          >
+            <Menu size={19} />
+          </button>
+
+          <button
+            type="button"
+            className={`btn btn-ghost btn-icon ${styles.mobileCloseBtn}`}
+            onClick={() => setMobileOpen(false)}
+            aria-label="Fechar menu"
+          >
+            <X size={18} />
+          </button>
         </div>
 
         <nav className={styles.sideNav} aria-label="Menu principal">
           <Suspense fallback={null}>
-            <NavLinks variant="sidebar" />
+            <NavLinks
+              variant="sidebar"
+              collapsed={desktopCollapsed}
+              onNavigate={() => setMobileOpen(false)}
+            />
           </Suspense>
         </nav>
 
         <div className={styles.sideFooter}>
-          <div className={styles.userBox}>
-            <span className={styles.userLabel}>Conectado como</span>
-            <span className={styles.userEmail} title={userEmail}>
-              {userEmail || 'Conta autenticada'}
-            </span>
-          </div>
+          {!desktopCollapsed && (
+            <div className={styles.userBox}>
+              <span className={styles.userLabel}>Conectado como</span>
+              <span className={styles.userEmail} title={userEmail}>
+                {userEmail || 'Conta autenticada'}
+              </span>
+            </div>
+          )}
           <form action="/auth/signout" method="post">
-            <button type="submit" className={`btn btn-ghost ${styles.logoutBtn}`}>
+            <button
+              type="submit"
+              title="Sair"
+              className={`btn btn-ghost ${styles.logoutBtn} ${
+                desktopCollapsed ? styles.logoutBtnCollapsed : ''
+              }`}
+            >
               <LogOut size={16} />
-              Sair
+              {!desktopCollapsed && <span>Sair</span>}
             </button>
           </form>
         </div>
@@ -130,9 +195,21 @@ export function AppShell({
       {/* Área Principal */}
       <div className={styles.mainColumn}>
         <header className={styles.header}>
-          <div className={styles.mobileBrand}>
-            <KDeckLogo size={30} />
-            <span className={styles.mobileBrandText}>K-Deck</span>
+          <div className={styles.headerLeft}>
+            <button
+              type="button"
+              className={`btn btn-ghost btn-icon ${styles.menuToggleMobile}`}
+              onClick={() => setMobileOpen((prev) => !prev)}
+              aria-label={mobileOpen ? 'Fechar menu' : 'Abrir menu'}
+              title={mobileOpen ? 'Fechar menu' : 'Abrir menu'}
+            >
+              <Menu size={20} />
+            </button>
+
+            <div className={styles.mobileBrand}>
+              <KDeckLogo size={30} />
+              <span className={styles.mobileBrandText}>K-Deck</span>
+            </div>
           </div>
 
           <div className={styles.headerControls}>
