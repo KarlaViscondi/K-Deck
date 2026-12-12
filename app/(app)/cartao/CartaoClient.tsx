@@ -1,0 +1,1000 @@
+'use client';
+
+import { useMemo, useState, useTransition } from 'react';
+import Link from 'next/link';
+import {
+  Plus,
+  Search,
+  Pencil,
+  Trash2,
+  Layers,
+  Upload,
+  Split,
+  CheckCircle2,
+  Clock,
+  ArrowRight,
+} from 'lucide-react';
+import {
+  saveCardExpenseAction,
+  saveSplitCardExpenseAction,
+  deleteCardExpenseAction,
+  toggleMyCardInvoicePaidAction,
+} from './actions';
+import type {
+  FamilyMemberSettlement,
+  InvoiceCashflowSummary,
+} from '@/lib/calculations';
+import { ImportStatementModal } from './ImportStatementModal';
+import { SplitExpenseModal } from './SplitExpenseModal';
+import {
+  formatBRL,
+  formatDateBR,
+  parseMoneyInput,
+  roundMoney,
+  splitAmountEqually,
+} from '@/lib/formatters';
+import { formatMonthLong, getTodayIsoBR } from '@/lib/months';
+import {
+  CARD_CATEGORIES,
+  type CardExpenseType,
+  type CardOwnerType,
+  type CreditCardExpense,
+  type FamilyMember,
+} from '@/lib/types';
+import { Badge } from '@/components/ui/Badge';
+import { Modal } from '@/components/ui/Modal';
+import styles from './cartao.module.css';
+
+interface CardFormState {
+  id?: string;
+  purchase_date: string;
+  invoice_month: string;
+  description: string;
+  category: string;
+  ownerValue: string; // 'self' | family_member_id
+  expense_type: CardExpenseType;
+  installment_current: number;
+  installment_total: number;
+  amount: string;
+}
+
+const EXPENSE_TYPE_LABELS: Record<CardExpenseType, string> = {
+  fixed_card: 'Fixa no Cartão',
+  variable: 'Variável',
+  third_party: 'Terceiros',
+};
+
+export default function CartaoClient({
+  monthRef,
+  expenses,
+  familyMembers,
+  invoiceCashflow,
+  familySettlements,
+  selfColor,
+  closingDay,
+  dueDay,
+}: {
+  monthRef: string;
+  expenses: CreditCardExpense[];
+  familyMembers: FamilyMember[];
+  invoiceCashflow: InvoiceCashflowSummary;
+  familySettlements: FamilyMemberSettlement[];
+  selfColor: string;
+  closingDay: number;
+  dueDay: number;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [ownerFilter, setOwnerFilter] = useState<string>('all');
+  const [search, setSearch] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [splitTarget, setSplitTarget] = useState<CreditCardExpense | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CreditCardExpense | null>(null);
+  const [splitMap, setSplitMap] = useState<
+    Record<string, { checked: boolean; amountText: string }>
+  >({});
+
+  const memberMap = useMemo(
+    () => new Map(familyMembers.map((m) => [m.id, m])),
+    [familyMembers]
+  );
+
+  const settlementByMemberId = useMemo(
+    () => new Map(familySettlements.map((s) => [s.member.id, s])),
+    [familySettlements]
+  );
+
+  const activeMembers = useMemo(
+    () => familyMembers.filter((m) => m.is_active),
+    [familyMembers]
+  );
+
+  const visibleFilterMembers = useMemo(() => {
+    const usedIds = new Set(
+      expenses.map((e) => e.family_member_id).filter((id): id is string => Boolean(id))
+    );
+    return familyMembers.filter((m) => m.is_active || usedIds.has(m.id));
+  }, [familyMembers, expenses]);
+
+  const emptyForm = (): CardFormState => ({
+    purchase_date: getTodayIsoBR(),
+    invoice_month: monthRef,
+    description: '',
+    category: CARD_CATEGORIES[1],
+    ownerValue: 'self',
+    expense_type: 'variable',
+    installment_current: 1,
+    installment_total: 1,
+    amount: '',
+  });
+
+  const [form, setForm] = useState<CardFormState>(emptyForm);
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return expenses.filter((exp) => {
+      if (ownerFilter === 'self' && exp.owner_type !== 'self') return false;
+      if (ownerFilter !== 'all' && ownerFilter !== 'self' && exp.family_member_id !== ownerFilter) {
+        return false;
+      }
+      if (term) {
+        const matchDesc = exp.description.toLowerCase().includes(term);
+        const matchCat = exp.category.toLowerCase().includes(term);
+        if (!matchDesc && !matchCat) return false;
+      }
+      return true;
+    });
+  }, [expenses, ownerFilter, search]);
+
+  const invoiceTotal = expenses.reduce((acc, e) => acc + e.amount, 0);
+  const myTotal = expenses
+    .filter((e) => e.owner_type === 'self')
+    .reduce((acc, e) => acc + e.amount, 0);
+  const familyTotal = expenses
+    .filter((e) => e.owner_type === 'family')
+    .reduce((acc, e) => acc + e.amount, 0);
+  const filteredTotal = filtered.reduce((acc, e) => acc + e.amount, 0);
+
+  function openCreate() {
+    setForm(emptyForm());
+    setSplitMap({});
+    setFeedback(null);
+    setModalOpen(true);
+  }
+
+  function initSplitShares(totalStr: string, customChecked?: Record<string, boolean>) {
+    const total = parseMoneyInput(totalStr);
+    const participants = ['self', ...activeMembers.map((m) => m.id)];
+    const checkedKeys = participants.filter((k) =>
+      customChecked ? Boolean(customChecked[k]) : k === 'self' || k === activeMembers[0]?.id
+    );
+    const parts =
+      Number.isFinite(total) && total > 0 && checkedKeys.length > 0
+        ? splitAmountEqually(total, checkedKeys.length)
+        : [];
+
+    const next: Record<string, { checked: boolean; amountText: string }> = {};
+    for (const k of participants) {
+      const idx = checkedKeys.indexOf(k);
+      next[k] = {
+        checked: idx !== -1,
+        amountText:
+          idx !== -1 && parts[idx] !== undefined
+            ? String(parts[idx].toFixed(2)).replace('.', ',')
+            : '',
+      };
+    }
+    setSplitMap(next);
+  }
+
+  function openEdit(exp: CreditCardExpense) {
+    setForm({
+      id: exp.id,
+      purchase_date: exp.purchase_date,
+      invoice_month: exp.invoice_month,
+      description: exp.description,
+      category: exp.category,
+      ownerValue: exp.owner_type === 'self' ? 'self' : (exp.family_member_id ?? 'self'),
+      expense_type: exp.expense_type,
+      installment_current: exp.installment_current,
+      installment_total: exp.installment_total,
+      amount: String(exp.amount).replace('.', ','),
+    });
+    setFeedback(null);
+    setModalOpen(true);
+  }
+
+  function handleOwnerChange(nextOwner: string) {
+    if (nextOwner === 'split') {
+      setForm((prev) => ({
+        ...prev,
+        ownerValue: 'split',
+        expense_type: 'variable',
+      }));
+      initSplitShares(form.amount);
+    } else if (nextOwner === 'self') {
+      setForm((prev) => ({
+        ...prev,
+        ownerValue: 'self',
+        expense_type: prev.expense_type === 'third_party' ? 'variable' : prev.expense_type,
+      }));
+    } else {
+      setForm((prev) => ({
+        ...prev,
+        ownerValue: nextOwner,
+        expense_type: 'third_party',
+      }));
+    }
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback(null);
+
+    if (!form.id && form.ownerValue === 'split') {
+      const participants = [
+        { key: 'self', owner_type: 'self' as const, family_member_id: null },
+        ...activeMembers.map((m) => ({
+          key: m.id,
+          owner_type: 'family' as const,
+          family_member_id: m.id,
+        })),
+      ];
+
+      const shares = participants
+        .filter((p) => splitMap[p.key]?.checked)
+        .map((p) => ({
+          owner_type: p.owner_type,
+          family_member_id: p.family_member_id,
+          amount: splitMap[p.key]?.amountText ?? '0',
+        }));
+
+      startTransition(async () => {
+        const res = await saveSplitCardExpenseAction({
+          purchase_date: form.purchase_date,
+          invoice_month: form.invoice_month,
+          description: form.description,
+          category: form.category,
+          installment_current: form.installment_current,
+          installment_total: form.installment_total,
+          total_amount: form.amount,
+          shares,
+        });
+
+        if (!res.ok) {
+          setFeedback({ type: 'err', text: res.error ?? 'Erro ao dividir compra.' });
+          return;
+        }
+
+        setModalOpen(false);
+        setFeedback({ type: 'ok', text: res.message ?? 'Compra dividida lançada!' });
+      });
+      return;
+    }
+
+    const isSelf = form.ownerValue === 'self';
+    const ownerType: CardOwnerType = isSelf ? 'self' : 'family';
+
+    startTransition(async () => {
+      const res = await saveCardExpenseAction({
+        id: form.id,
+        purchase_date: form.purchase_date,
+        invoice_month: form.invoice_month,
+        description: form.description,
+        category: form.category,
+        owner_type: ownerType,
+        family_member_id: isSelf ? null : form.ownerValue,
+        expense_type: form.expense_type,
+        installment_current: form.installment_current,
+        installment_total: form.installment_total,
+        amount: form.amount,
+      });
+
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao salvar compra.' });
+        return;
+      }
+
+      setModalOpen(false);
+      setFeedback({ type: 'ok', text: res.message ?? 'Salvo com sucesso.' });
+    });
+  }
+
+  function handleConfirmDelete(mode: 'single' | 'group') {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    startTransition(async () => {
+      const res = await deleteCardExpenseAction({
+        id: target.id,
+        installment_group_id: target.installment_group_id,
+        mode,
+      });
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir lançamento.' });
+      } else {
+        setFeedback({ type: 'ok', text: res.message ?? 'Excluído.' });
+      }
+    });
+  }
+
+  function handleToggleMyPartPaid() {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await toggleMyCardInvoicePaidAction({
+        invoice_month: monthRef,
+        paid: !invoiceCashflow.myPartPaid,
+        paid_date: getTodayIsoBR(),
+      });
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao confirmar pagamento.' });
+      } else {
+        setFeedback({ type: 'ok', text: res.message ?? 'Atualizado.' });
+      }
+    });
+  }
+
+  function requestDelete(exp: CreditCardExpense) {
+    if (exp.installment_group_id && exp.installment_total > 1) {
+      setDeleteTarget(exp);
+      return;
+    }
+    if (!window.confirm(`Excluir o lançamento "${exp.description}"?`)) return;
+    startTransition(async () => {
+      const res = await deleteCardExpenseAction({
+        id: exp.id,
+        installment_group_id: null,
+        mode: 'single',
+      });
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
+      } else {
+        setFeedback({ type: 'ok', text: res.message ?? 'Lançamento excluído.' });
+      }
+    });
+  }
+
+  const parcelsToGenerate =
+    !form.id && form.installment_total > form.installment_current
+      ? form.installment_total - form.installment_current + 1
+      : 1;
+
+  // Em modo de edição, garante que um familiar desativado continue visível no select
+  const selectMembers = useMemo(() => {
+    if (form.ownerValue !== 'self' && !activeMembers.some((m) => m.id === form.ownerValue)) {
+      const inactive = memberMap.get(form.ownerValue);
+      return inactive ? [...activeMembers, inactive] : activeMembers;
+    }
+    return activeMembers;
+  }, [activeMembers, form.ownerValue, memberMap]);
+
+  return (
+    <div className={styles.page}>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Cartão de Crédito</h1>
+          <p className="page-subtitle">
+            Fatura de <strong>{formatMonthLong(monthRef)}</strong> · Fecha dia {closingDay} · Vence
+            dia {dueDay}
+          </p>
+        </div>
+
+        <div className="page-actions">
+          <button type="button" className="btn" onClick={() => setImportOpen(true)}>
+            <Upload size={16} />
+            Importar fatura (CSV / OFX)
+          </button>
+          <button type="button" className="btn btn-primary" onClick={openCreate}>
+            <Plus size={16} />
+            Nova compra
+          </button>
+        </div>
+      </div>
+
+      {feedback && (
+        <div className={`alert ${feedback.type === 'ok' ? 'alert-positive' : 'alert-danger'}`}>
+          {feedback.text}
+        </div>
+      )}
+
+      {/* Resumo */}
+      <div className={styles.summaryGrid}>
+        <div className={styles.summaryCard}>
+          <span className={styles.summaryLabel}>Total da Fatura</span>
+          <strong className={`${styles.summaryValue} money`}>{formatBRL(invoiceTotal)}</strong>
+          <span className={styles.summarySub}>{expenses.length} lançamento(s)</span>
+        </div>
+        <div className={styles.summaryCard}>
+          <span className={styles.summaryLabel}>Minha Parte</span>
+          <strong className={`${styles.summaryValue} money`} style={{ color: selfColor }}>
+            {formatBRL(myTotal)}
+          </strong>
+          <span className={styles.summarySub}>
+            {invoiceCashflow.myPartPaid
+              ? `Pago${invoiceCashflow.paidDate ? ` em ${formatDateBR(invoiceCashflow.paidDate)}` : ''}`
+              : 'Pendente de confirmação'}
+          </span>
+        </div>
+        <div className={styles.summaryCard}>
+          <span className={styles.summaryLabel}>Parte da Família</span>
+          <strong className={`${styles.summaryValue} money text-warning`}>
+            {formatBRL(familyTotal)}
+          </strong>
+          <span className={styles.summarySub}>
+            {invoiceCashflow.familyPending > 0
+              ? `Falta receber ${formatBRL(invoiceCashflow.familyPending)} no Acerto`
+              : familyTotal > 0
+                ? 'Família quitada no Acerto'
+                : 'Sem gastos de terceiros'}
+          </span>
+        </div>
+      </div>
+
+      {/* Painel de Confirmação de Pagamento */}
+      <section className={styles.paymentBar}>
+        <div className={styles.paymentInfo}>
+          <div className={styles.paymentStatusRow}>
+            <Badge variant={invoiceCashflow.overallStatus === 'settled' ? 'positive' : 'warning'}>
+              {invoiceCashflow.overallStatus === 'settled' ? (
+                <CheckCircle2 size={14} />
+              ) : (
+                <Clock size={14} />
+              )}
+              {invoiceCashflow.overallStatusLabel}
+            </Badge>
+            {invoiceCashflow.myPartPaid && invoiceCashflow.familyPending > 0 && (
+              <Link
+                href={`/familia?mes=${encodeURIComponent(monthRef)}`}
+                className={styles.familyLink}
+              >
+                Cobrar no Acerto Família <ArrowRight size={14} />
+              </Link>
+            )}
+          </div>
+          <p className={styles.paymentHint}>
+            {invoiceCashflow.myPartPaid
+              ? invoiceCashflow.familyPending > 0
+                ? `Suas compras já estão marcadas como pagas. Faltam ${formatBRL(invoiceCashflow.familyPending)} da família no Acerto Família.`
+                : 'Sua parte e os acertos da família estão quitados neste mês.'
+              : 'Confirme abaixo quando você pagar a sua parte da fatura; as compras da família acompanham automaticamente o Acerto Família.'}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className={`btn ${invoiceCashflow.myPartPaid ? 'btn-positive' : 'btn-primary'}`}
+          onClick={handleToggleMyPartPaid}
+          disabled={isPending}
+        >
+          {invoiceCashflow.myPartPaid ? (
+            <>
+              <CheckCircle2 size={16} />
+              Minha parte paga (desfazer)
+            </>
+          ) : (
+            <>
+              <CheckCircle2 size={16} />
+              Confirmar que paguei minha parte
+            </>
+          )}
+        </button>
+      </section>
+
+      {/* Filtros + Busca */}
+      <div className={styles.toolbar}>
+        <div className={styles.pills}>
+          <button
+            type="button"
+            className={`${styles.pill} ${ownerFilter === 'all' ? styles.pillActive : ''}`}
+            onClick={() => setOwnerFilter('all')}
+          >
+            Todos
+          </button>
+          <button
+            type="button"
+            className={`${styles.pill} ${ownerFilter === 'self' ? styles.pillActive : ''}`}
+            onClick={() => setOwnerFilter('self')}
+          >
+            <span className={styles.colorDot} style={{ backgroundColor: selfColor }} />
+            Eu
+          </button>
+          {visibleFilterMembers.map((member) => (
+            <button
+              key={member.id}
+              type="button"
+              className={`${styles.pill} ${ownerFilter === member.id ? styles.pillActive : ''}`}
+              onClick={() => setOwnerFilter(member.id)}
+            >
+              <span className={styles.colorDot} style={{ backgroundColor: member.color }} />
+              {member.name}
+              {!member.is_active ? ' (inativo)' : ''}
+            </button>
+          ))}
+        </div>
+
+        <div className={styles.searchWrap}>
+          <Search size={16} className={styles.searchIcon} />
+          <input
+            type="search"
+            className={`input ${styles.searchInput}`}
+            placeholder="Buscar por descrição ou categoria..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {/* Lista de lançamentos */}
+      <section className={styles.card}>
+        <div className={styles.listHeader}>
+          <span>{filtered.length} lançamento(s) exibido(s)</span>
+          <strong className="money">Subtotal: {formatBRL(filteredTotal)}</strong>
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className={styles.empty}>
+            Nenhuma compra encontrada para este filtro em {formatMonthLong(monthRef)}.
+          </div>
+        ) : (
+          <div className={styles.list}>
+            {filtered.map((exp) => {
+              const member = exp.family_member_id ? memberMap.get(exp.family_member_id) : null;
+              const personName = exp.owner_type === 'self' ? 'Eu' : (member?.name ?? 'Familiar');
+              const personColor = exp.owner_type === 'self' ? selfColor : (member?.color ?? '#818cf8');
+
+              const memberSettlement =
+                exp.owner_type === 'family' && exp.family_member_id
+                  ? settlementByMemberId.get(exp.family_member_id)
+                  : null;
+
+              const isItemPaid =
+                exp.owner_type === 'self'
+                  ? invoiceCashflow.myPartPaid
+                  : memberSettlement?.status === 'paid';
+
+              const itemStatusLabel =
+                exp.owner_type === 'self'
+                  ? invoiceCashflow.myPartPaid
+                    ? 'Pago'
+                    : 'A pagar'
+                  : memberSettlement?.status === 'paid'
+                    ? 'Quitado (Família)'
+                    : memberSettlement?.status === 'partial'
+                      ? 'Parcial (Família)'
+                      : 'A pagar (Família)';
+
+              return (
+                <div key={exp.id} className={styles.row}>
+                  <div className={styles.rowMain}>
+                    <span
+                      className={styles.personStrip}
+                      style={{ backgroundColor: personColor }}
+                      aria-hidden="true"
+                    />
+                    <div className={styles.rowInfo}>
+                      <div className={styles.rowTitleLine}>
+                        <span className={styles.rowTitle}>{exp.description}</span>
+                        {exp.installment_total > 1 && (
+                          <Badge variant="accent">
+                            <Layers size={12} />
+                            {exp.installment_current}/{exp.installment_total}
+                          </Badge>
+                        )}
+                      </div>
+
+                      <div className={styles.rowMeta}>
+                        <span className={styles.personTag} style={{ color: personColor }}>
+                          {personName}
+                        </span>
+                        <span>·</span>
+                        <span>{formatDateBR(exp.purchase_date)}</span>
+                        <span>·</span>
+                        <span>{exp.category}</span>
+                        <span>·</span>
+                        <span>{EXPENSE_TYPE_LABELS[exp.expense_type]}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className={styles.rowRight}>
+                    <div className={styles.amountCol}>
+                      <strong className={`${styles.amount} money`}>{formatBRL(exp.amount)}</strong>
+                      <Badge variant={isItemPaid ? 'positive' : 'warning'}>
+                        {itemStatusLabel}
+                      </Badge>
+                    </div>
+                    <div className={styles.rowActions}>
+                      {activeMembers.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          onClick={() => setSplitTarget(exp)}
+                          title="Dividir compra entre pessoas"
+                          aria-label="Dividir compra"
+                        >
+                          <Split size={16} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon"
+                        onClick={() => openEdit(exp)}
+                        aria-label="Editar lançamento"
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon"
+                        onClick={() => requestDelete(exp)}
+                        disabled={isPending}
+                        aria-label="Excluir lançamento"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Modal Criar / Editar Compra */}
+      <Modal
+        open={modalOpen}
+        title={form.id ? 'Editar lançamento do cartão' : 'Nova compra no cartão'}
+        onClose={() => setModalOpen(false)}
+      >
+        <form onSubmit={handleSubmit} className={styles.form}>
+          <div className="field">
+            <label htmlFor="card-desc">Descrição</label>
+            <input
+              id="card-desc"
+              className="input"
+              required
+              placeholder="Ex.: Farmácia, Netflix, Tênis..."
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </div>
+
+          <div className={styles.twoCols}>
+            <div className="field">
+              <label htmlFor="card-amount">Valor da parcela (R$)</label>
+              <input
+                id="card-amount"
+                className="input"
+                required
+                inputMode="decimal"
+                placeholder="0,00"
+                value={form.amount}
+                onChange={(e) => setForm({ ...form, amount: e.target.value })}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="card-owner">Responsável</label>
+              <select
+                id="card-owner"
+                className="select"
+                value={form.ownerValue}
+                onChange={(e) => handleOwnerChange(e.target.value)}
+              >
+                <option value="self">Eu</option>
+                {selectMembers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                    {!m.is_active ? ' (inativo)' : ''}
+                  </option>
+                ))}
+                {!form.id && activeMembers.length > 0 && (
+                  <option value="split">Dividir entre pessoas...</option>
+                )}
+              </select>
+            </div>
+          </div>
+
+          {!form.id && form.ownerValue === 'split' && (
+            <div className={styles.splitInlineBox}>
+              <div className={styles.splitToolbar}>
+                <span className={styles.splitLabel}>Divisão do valor entre pessoas</span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    const checkedOnly: Record<string, boolean> = {};
+                    Object.entries(splitMap).forEach(([k, v]) => {
+                      checkedOnly[k] = v.checked;
+                    });
+                    initSplitShares(form.amount, checkedOnly);
+                  }}
+                >
+                  Dividir igualmente
+                </button>
+              </div>
+              <div className={styles.splitList}>
+                {[
+                  { key: 'self', label: 'Eu', color: selfColor },
+                  ...activeMembers.map((m) => ({
+                    key: m.id,
+                    label: m.name,
+                    color: m.color,
+                  })),
+                ].map((person) => {
+                  const entry = splitMap[person.key] ?? { checked: false, amountText: '' };
+                  return (
+                    <div key={person.key} className={styles.splitRow}>
+                      <label className={styles.splitCheckLabel}>
+                        <input
+                          type="checkbox"
+                          checked={entry.checked}
+                          onChange={(e) => {
+                            const checkedOnly: Record<string, boolean> = {};
+                            Object.entries(splitMap).forEach(([k, v]) => {
+                              checkedOnly[k] = v.checked;
+                            });
+                            checkedOnly[person.key] = e.target.checked;
+                            initSplitShares(form.amount, checkedOnly);
+                          }}
+                        />
+                        <span
+                          className={styles.colorDot}
+                          style={{ backgroundColor: person.color }}
+                        />
+                        <span>{person.label}</span>
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className={`input ${styles.splitAmountInput}`}
+                        placeholder="0,00"
+                        disabled={!entry.checked}
+                        value={entry.amountText}
+                        onChange={(e) =>
+                          setSplitMap((prev) => ({
+                            ...prev,
+                            [person.key]: { ...entry, amountText: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              {(() => {
+                const sum = roundMoney(
+                  Object.values(splitMap).reduce((acc, s) => {
+                    if (!s.checked) return acc;
+                    const v = parseMoneyInput(s.amountText);
+                    return acc + (Number.isFinite(v) && v > 0 ? v : 0);
+                  }, 0)
+                );
+                const total = parseMoneyInput(form.amount);
+                const ok = Number.isFinite(total) && Math.abs(sum - total) <= 0.01;
+                return (
+                  <div className={`${styles.splitSummary} ${ok ? 'text-positive' : 'text-warning'}`}>
+                    <span>Soma da divisão: {formatBRL(sum)}</span>
+                    <span>
+                      {Number.isFinite(total) ? `Total: ${formatBRL(total)}` : 'Informe o valor'}
+                    </span>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
+          {activeMembers.length === 0 && (
+            <p className={styles.helperHint}>
+              Quer lançar compras para familiares? Cadastre-os em{' '}
+              <Link
+                href={`/configuracoes?mes=${encodeURIComponent(monthRef)}`}
+                style={{ color: 'var(--accent)', textDecoration: 'underline' }}
+              >
+                Configurações
+              </Link>
+              .
+            </p>
+          )}
+
+          <div className={styles.twoCols}>
+            <div className="field">
+              <label htmlFor="card-date">Data da compra</label>
+              <input
+                id="card-date"
+                type="date"
+                className="input"
+                required
+                value={form.purchase_date}
+                onChange={(e) => setForm({ ...form, purchase_date: e.target.value })}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="card-invoice">Mês da fatura</label>
+              <input
+                id="card-invoice"
+                type="month"
+                className="input"
+                required
+                value={form.invoice_month}
+                onChange={(e) => setForm({ ...form, invoice_month: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className={styles.twoCols}>
+            <div className="field">
+              <label htmlFor="card-cat">Categoria</label>
+              <select
+                id="card-cat"
+                className="select"
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+              >
+                {CARD_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="card-type">Tipo</label>
+              <select
+                id="card-type"
+                className="select"
+                value={form.expense_type}
+                disabled={form.ownerValue !== 'self'}
+                onChange={(e) =>
+                  setForm({ ...form, expense_type: e.target.value as CardExpenseType })
+                }
+              >
+                {form.ownerValue === 'self' ? (
+                  <>
+                    <option value="variable">Variável</option>
+                    <option value="fixed_card">Fixa no Cartão</option>
+                  </>
+                ) : (
+                  <option value="third_party">Terceiros</option>
+                )}
+              </select>
+            </div>
+          </div>
+
+          <div className={styles.twoCols}>
+            <div className="field">
+              <label htmlFor="card-parcel-cur">Parcela atual</label>
+              <input
+                id="card-parcel-cur"
+                type="number"
+                min={1}
+                max={60}
+                className="input"
+                value={form.installment_current}
+                onChange={(e) => {
+                  const cur = Math.max(1, Number(e.target.value) || 1);
+                  setForm((prev) => ({
+                    ...prev,
+                    installment_current: cur,
+                    installment_total: Math.max(prev.installment_total, cur),
+                  }));
+                }}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="card-parcel-tot">Total de parcelas</label>
+              <input
+                id="card-parcel-tot"
+                type="number"
+                min={form.installment_current}
+                max={60}
+                className="input"
+                value={form.installment_total}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    installment_total: Math.max(
+                      form.installment_current,
+                      Number(e.target.value) || 1
+                    ),
+                  })
+                }
+              />
+            </div>
+          </div>
+
+          {!form.id && parcelsToGenerate > 1 && (
+            <div className="alert alert-info">
+              Parcelamento automático: serão gerados <strong>{parcelsToGenerate} lançamentos</strong>{' '}
+              (parcelas {form.installment_current}/{form.installment_total} até{' '}
+              {form.installment_total}/{form.installment_total}) a partir da fatura{' '}
+              <strong>{form.invoice_month}</strong>.
+            </div>
+          )}
+
+          <div className={styles.modalFooter}>
+            <button type="button" className="btn" onClick={() => setModalOpen(false)}>
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={isPending}>
+              {isPending ? 'Salvando...' : form.id ? 'Salvar alterações' : 'Lançar compra'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal Importar Fatura (CSV / OFX) */}
+      <ImportStatementModal
+        open={importOpen}
+        monthRef={monthRef}
+        closingDay={closingDay}
+        activeMembers={activeMembers}
+        onClose={() => setImportOpen(false)}
+        onSuccess={(msg) => {
+          setImportOpen(false);
+          setFeedback({ type: 'ok', text: msg });
+        }}
+      />
+
+      {/* Modal Dividir Compra Existente */}
+      <SplitExpenseModal
+        expense={splitTarget}
+        activeMembers={activeMembers}
+        selfColor={selfColor}
+        onClose={() => setSplitTarget(null)}
+        onSuccess={(msg) => {
+          setSplitTarget(null);
+          setFeedback({ type: 'ok', text: msg });
+        }}
+      />
+
+      {/* Modal Excluir Parcelamento */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        title="Excluir compra parcelada"
+        onClose={() => setDeleteTarget(null)}
+      >
+        {deleteTarget && (
+          <div className={styles.deleteBox}>
+            <p className={styles.deleteText}>
+              O lançamento <strong>{deleteTarget.description}</strong> faz parte de um parcelamento (
+              {deleteTarget.installment_current}/{deleteTarget.installment_total}). Como deseja
+              excluir?
+            </p>
+            <div className={styles.deleteActions}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => handleConfirmDelete('single')}
+                disabled={isPending}
+              >
+                Excluir apenas esta parcela ({deleteTarget.installment_current}/
+                {deleteTarget.installment_total})
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => handleConfirmDelete('group')}
+                disabled={isPending}
+              >
+                Excluir todo o parcelamento
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
