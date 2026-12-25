@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/utils/supabase/server';
 import { getCurrentMonthRef } from './months';
@@ -18,7 +19,7 @@ import type {
   VaExpense,
 } from './types';
 
-export async function requireAuth() {
+export const requireAuth = cache(async () => {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
 
@@ -29,7 +30,7 @@ export async function requireAuth() {
 
   const email = typeof data?.claims?.email === 'string' ? data.claims.email : '';
   return { supabase, userId, email };
-}
+});
 
 function normalizeSettings(row: Record<string, unknown>, userId: string): UserSettings {
   return {
@@ -51,10 +52,11 @@ function normalizeSettings(row: Record<string, unknown>, userId: string): UserSe
  * Busca user_settings ou cria automaticamente no primeiro acesso pós-cadastro,
  * garantindo que o Dashboard e as demais páginas nunca quebrem antes do usuário salvar.
  */
-export async function getOrCreateUserSettings(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string
-): Promise<UserSettings> {
+export const getOrCreateUserSettings = cache(
+  async (
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    userId: string
+  ): Promise<UserSettings> => {
   const { data: existing } = await supabase
     .from('user_settings')
     .select('*')
@@ -86,7 +88,7 @@ export async function getOrCreateUserSettings(
     .maybeSingle();
 
   return normalizeSettings(created ?? defaultRow, userId);
-}
+});
 
 export async function getFamilyMembers(
   supabase: Awaited<ReturnType<typeof createClient>>,

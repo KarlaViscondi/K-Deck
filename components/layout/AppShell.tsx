@@ -84,15 +84,23 @@ function NavLinks({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const mes = searchParams.get('mes');
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    setPendingHref(null);
+  }
 
   function buildHref(base: string) {
     return mes ? `${base}?mes=${encodeURIComponent(mes)}` : base;
   }
 
   function isHrefActive(href: string) {
+    const target = pendingHref ?? pathname;
     return href === '/'
-      ? pathname === '/'
-      : pathname === href || pathname.startsWith(`${href}/`);
+      ? target === '/'
+      : target === href || target.startsWith(`${href}/`);
   }
 
   if (variant === 'bottom') {
@@ -105,6 +113,8 @@ function NavLinks({
             <Link
               key={item.href}
               href={buildHref(item.href)}
+              prefetch
+              onClick={() => setPendingHref(item.href)}
               className={`${styles.bottomLink} ${isActive ? styles.bottomLinkActive : ''}`}
             >
               <Icon size={19} />
@@ -144,7 +154,11 @@ function NavLinks({
               <Link
                 key={item.href}
                 href={buildHref(item.href)}
-                onClick={onNavigate}
+                prefetch
+                onClick={() => {
+                  setPendingHref(item.href);
+                  onNavigate?.();
+                }}
                 title={collapsed ? item.label : undefined}
                 className={`${styles.sideLink} ${isActive ? styles.sideLinkActive : ''} ${
                   collapsed ? styles.sideLinkCollapsed : ''

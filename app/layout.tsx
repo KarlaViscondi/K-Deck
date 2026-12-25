@@ -9,6 +9,8 @@ const inter = Inter({
   display: 'swap',
 });
 
+export const preferredRegion = 'gru1';
+
 export const metadata: Metadata = {
   title: 'K-Deck — Assistente Pessoal',
   description:
