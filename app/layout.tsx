@@ -9,7 +9,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'K-Deck — Finanças & Rotina',
+  title: 'K-Deck — Assistente Pessoal',
   description:
     'Assistente pessoal modular para orçamento real, fatura compartilhada do cartão, acerto com familiares, débito, Vale Alimentação, caixinhas CDI e lista de mercado.',
   appleWebApp: {
