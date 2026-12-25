@@ -192,6 +192,7 @@ export async function deleteCardExpenseAction(params: {
 
 export interface ImportCardItemInput {
   purchase_date: string;
+  invoice_month?: string;
   description: string;
   category: string;
   owner_type: CardOwnerType;
@@ -247,13 +248,18 @@ export async function importCardExpensesAction(params: {
           ? 'fixed_card'
           : 'variable';
 
+    const baseInvoiceMonth =
+      item.invoice_month && isValidMonthRef(item.invoice_month)
+        ? item.invoice_month
+        : params.invoice_month;
+
     const groupId = total > current ? randomUUID() : null;
     for (let parcel = current; parcel <= total; parcel += 1) {
       const monthOffset = parcel - current;
       rowsToInsert.push({
         user_id: userId,
         purchase_date: item.purchase_date,
-        invoice_month: addMonths(params.invoice_month, monthOffset),
+        invoice_month: addMonths(baseInvoiceMonth, monthOffset),
         description,
         category,
         owner_type: ownerType,
@@ -328,13 +334,17 @@ export async function importCardExpensesAction(params: {
     return { ok: false, error: `Erro ao importar fatura: ${error.message}` };
   }
 
+  const insertedMonths = Array.from(new Set(toInsert.map((r) => r.invoice_month))).sort();
+  const monthsText =
+    insertedMonths.length > 1 ? insertedMonths.join(', ') : (insertedMonths[0] ?? params.invoice_month);
+
   revalidateCardRoutes();
   return {
     ok: true,
     message:
       skippedCount > 0
-        ? `${toInsert.length} lançamento(s) novo(s) importado(s) para ${params.invoice_month}. ${skippedCount} já existente(s) foram ignorado(s).`
-        : `${toInsert.length} lançamento(s) importado(s) para a fatura ${params.invoice_month}!`,
+        ? `${toInsert.length} lançamento(s) novo(s) importado(s) para ${monthsText}. ${skippedCount} já existente(s) foram ignorado(s).`
+        : `${toInsert.length} lançamento(s) importado(s) para ${monthsText}!`,
   };
 }
 

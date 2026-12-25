@@ -94,6 +94,7 @@ export function ImportStatementModal({
 }) {
   const [isPending, startTransition] = useTransition();
   const [invoiceMonth, setInvoiceMonth] = useState(monthRef);
+  const [autoByDate, setAutoByDate] = useState(true);
   const [suggestedMonth, setSuggestedMonth] = useState<string | null>(null);
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState<EditableImportRow[]>([]);
@@ -268,9 +269,14 @@ export function ImportStatementModal({
     const itemsToSend: ImportCardItemInput[] = [];
 
     for (const r of selectedRows) {
+      const rowInvoiceMonth = autoByDate
+        ? (suggestInvoiceMonth([r.purchase_date], closingDay) ?? invoiceMonth)
+        : invoiceMonth;
+
       if (r.ownerValue !== 'split') {
         itemsToSend.push({
           purchase_date: r.purchase_date,
+          invoice_month: rowInvoiceMonth,
           description: r.description,
           category: r.category,
           owner_type: r.ownerValue === 'self' ? 'self' : 'family',
@@ -310,6 +316,7 @@ export function ImportStatementModal({
         const isSelf = share.key === 'self';
         itemsToSend.push({
           purchase_date: r.purchase_date,
+          invoice_month: rowInvoiceMonth,
           description: r.description,
           category: r.category,
           owner_type: isSelf ? 'self' : 'family',
@@ -369,27 +376,51 @@ export function ImportStatementModal({
           </label>
 
           <div className="field" style={{ minWidth: 180 }}>
-            <label htmlFor="import-invoice-month">Mês da fatura</label>
+            <label htmlFor="import-invoice-month">Mês da fatura (padrão)</label>
             <input
               id="import-invoice-month"
               type="month"
               className="input"
               value={invoiceMonth}
+              disabled={autoByDate}
               onChange={(e) => setInvoiceMonth(e.target.value)}
             />
           </div>
         </div>
 
+        <label className={styles.checkAllLabel}>
+          <input
+            type="checkbox"
+            checked={autoByDate}
+            onChange={(e) => setAutoByDate(e.target.checked)}
+          />
+          <span>
+            Lançar automaticamente no mês certo pela data de cada compra (fecha dia{' '}
+            <strong>{closingDay}</strong>)
+          </span>
+        </label>
+
         {error && <div className="alert alert-danger">{error}</div>}
-        {suggestedMonth && (
+        {autoByDate ? (
           <div className="alert alert-info">
             <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 2 }} />
             <span>
-              Com base no fechamento dia <strong>{closingDay}</strong> e nas datas do arquivo,
-              sugerimos lançar na fatura de <strong>{formatMonthLong(suggestedMonth)}</strong> (já
-              selecionado ao lado).
+              Modo automático ativo: compras até dia <strong>{closingDay}</strong> vão para o mês da
+              compra, e após o dia <strong>{closingDay}</strong> vão para a fatura seguinte — sem
+              precisar trocar de mês antes de importar.
             </span>
           </div>
+        ) : (
+          suggestedMonth && (
+            <div className="alert alert-info">
+              <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>
+                Com base no fechamento dia <strong>{closingDay}</strong> e nas datas do arquivo,
+                sugerimos lançar na fatura de <strong>{formatMonthLong(suggestedMonth)}</strong> (já
+                selecionado ao lado).
+              </span>
+            </div>
+          )
         )}
         {warnings.map((w, idx) => (
           <div key={idx} className="alert alert-warning">
