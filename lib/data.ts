@@ -97,243 +97,261 @@ export const getOrCreateUserSettings = cache(
   return normalizeSettings(created ?? defaultRow, userId);
 });
 
-export async function getFamilyMembers(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string
-): Promise<FamilyMember[]> {
-  const { data } = await supabase
-    .from('family_members')
-    .select('*')
-    .eq('user_id', userId)
-    .order('is_active', { ascending: false })
-    .order('name', { ascending: true });
+export const getFamilyMembers = cache(
+  async (
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    userId: string
+  ): Promise<FamilyMember[]> => {
+    const { data } = await supabase
+      .from('family_members')
+      .select('*')
+      .eq('user_id', userId)
+      .order('is_active', { ascending: false })
+      .order('name', { ascending: true });
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    user_id: row.user_id,
-    name: row.name,
-    color: row.color,
-    is_active: Boolean(row.is_active),
-    is_sample: Boolean(row.is_sample),
-  }));
-}
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      name: row.name,
+      color: row.color,
+      is_active: Boolean(row.is_active),
+      is_sample: Boolean(row.is_sample),
+    }));
+  }
+);
 
-export async function getHouseholdBillsForMonth(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  monthRef: string
-): Promise<HouseholdBill[]> {
-  const { data } = await supabase
-    .from('household_bills')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('month_ref', monthRef)
-    .order('due_date', { ascending: true })
-    .order('created_at', { ascending: true });
+export const getHouseholdBillsForMonth = cache(
+  async (
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    userId: string,
+    monthRef: string
+  ): Promise<HouseholdBill[]> => {
+    const { data } = await supabase
+      .from('household_bills')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('month_ref', monthRef)
+      .order('due_date', { ascending: true })
+      .order('created_at', { ascending: true });
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    user_id: row.user_id,
-    month_ref: row.month_ref,
-    due_date: row.due_date,
-    description: row.description,
-    category: row.category,
-    bill_type: row.bill_type,
-    amount: Number(row.amount),
-    status: row.status,
-    is_sample: Boolean(row.is_sample),
-  }));
-}
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      month_ref: row.month_ref,
+      due_date: row.due_date,
+      description: row.description,
+      category: row.category,
+      bill_type: row.bill_type,
+      amount: Number(row.amount),
+      status: row.status,
+      is_sample: Boolean(row.is_sample),
+    }));
+  }
+);
 
-export async function getCardExpensesForMonth(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  monthRef: string
-): Promise<CreditCardExpense[]> {
-  const { data } = await supabase
-    .from('credit_card_expenses')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('invoice_month', monthRef)
-    .order('purchase_date', { ascending: false })
-    .order('created_at', { ascending: false });
+export const getCardExpensesForMonth = cache(
+  async (
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    userId: string,
+    monthRef: string
+  ): Promise<CreditCardExpense[]> => {
+    const { data } = await supabase
+      .from('credit_card_expenses')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('invoice_month', monthRef)
+      .order('purchase_date', { ascending: false })
+      .order('created_at', { ascending: false });
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    user_id: row.user_id,
-    purchase_date: row.purchase_date,
-    invoice_month: row.invoice_month,
-    description: row.description,
-    category: row.category,
-    owner_type: row.owner_type,
-    family_member_id: row.family_member_id,
-    expense_type: row.expense_type,
-    installment_group_id: row.installment_group_id,
-    installment_current: Number(row.installment_current),
-    installment_total: Number(row.installment_total),
-    amount: Number(row.amount),
-    is_paid: Boolean(row.is_paid ?? false),
-    paid_date: row.paid_date ?? null,
-    is_sample: Boolean(row.is_sample),
-  }));
-}
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      purchase_date: row.purchase_date,
+      invoice_month: row.invoice_month,
+      description: row.description,
+      category: row.category,
+      owner_type: row.owner_type,
+      family_member_id: row.family_member_id,
+      expense_type: row.expense_type,
+      installment_group_id: row.installment_group_id,
+      installment_current: Number(row.installment_current),
+      installment_total: Number(row.installment_total),
+      amount: Number(row.amount),
+      is_paid: Boolean(row.is_paid ?? false),
+      paid_date: row.paid_date ?? null,
+      is_sample: Boolean(row.is_sample),
+    }));
+  }
+);
 
-export async function getCardInvoiceStatusForMonth(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  monthRef: string
-): Promise<CreditCardInvoiceStatus> {
-  const { data } = await supabase
-    .from('credit_card_invoice_status')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('invoice_month', monthRef)
-    .maybeSingle();
+export const getCardInvoiceStatusForMonth = cache(
+  async (
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    userId: string,
+    monthRef: string
+  ): Promise<CreditCardInvoiceStatus> => {
+    const { data } = await supabase
+      .from('credit_card_invoice_status')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('invoice_month', monthRef)
+      .maybeSingle();
 
-  if (!data) {
+    if (!data) {
+      return {
+        user_id: userId,
+        invoice_month: monthRef,
+        my_part_paid: false,
+        paid_date: null,
+        is_closed: false,
+        closed_at: null,
+      };
+    }
+
     return {
-      user_id: userId,
-      invoice_month: monthRef,
-      my_part_paid: false,
-      paid_date: null,
-      is_closed: false,
-      closed_at: null,
+      id: data.id,
+      user_id: data.user_id,
+      invoice_month: data.invoice_month,
+      my_part_paid: Boolean(data.my_part_paid),
+      paid_date: data.paid_date ?? null,
+      is_closed: Boolean(data.is_closed),
+      closed_at: data.closed_at ?? null,
     };
   }
+);
 
-  return {
-    id: data.id,
-    user_id: data.user_id,
-    invoice_month: data.invoice_month,
-    my_part_paid: Boolean(data.my_part_paid),
-    paid_date: data.paid_date ?? null,
-    is_closed: Boolean(data.is_closed),
-    closed_at: data.closed_at ?? null,
-  };
-}
+export const getFamilyPaymentsForMonth = cache(
+  async (
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    userId: string,
+    monthRef: string
+  ): Promise<FamilyPayment[]> => {
+    const { data } = await supabase
+      .from('family_payments')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('invoice_month', monthRef)
+      .order('payment_date', { ascending: false })
+      .order('created_at', { ascending: false });
 
-export async function getFamilyPaymentsForMonth(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  monthRef: string
-): Promise<FamilyPayment[]> {
-  const { data } = await supabase
-    .from('family_payments')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('invoice_month', monthRef)
-    .order('payment_date', { ascending: false })
-    .order('created_at', { ascending: false });
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      family_member_id: row.family_member_id,
+      invoice_month: row.invoice_month,
+      payment_date: row.payment_date,
+      amount: Number(row.amount),
+      notes: row.notes ?? '',
+      is_sample: Boolean(row.is_sample),
+    }));
+  }
+);
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    user_id: row.user_id,
-    family_member_id: row.family_member_id,
-    invoice_month: row.invoice_month,
-    payment_date: row.payment_date,
-    amount: Number(row.amount),
-    notes: row.notes ?? '',
-    is_sample: Boolean(row.is_sample),
-  }));
-}
+export const getAllVaExpensesUpTo = cache(
+  async (
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    userId: string,
+    maxMonthRef: string
+  ): Promise<VaExpense[]> => {
+    const { data } = await supabase
+      .from('va_expenses')
+      .select('*')
+      .eq('user_id', userId)
+      .lte('month_ref', maxMonthRef)
+      .order('expense_date', { ascending: false })
+      .order('created_at', { ascending: false });
 
-export async function getAllVaExpensesUpTo(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  maxMonthRef: string
-): Promise<VaExpense[]> {
-  const { data } = await supabase
-    .from('va_expenses')
-    .select('*')
-    .eq('user_id', userId)
-    .lte('month_ref', maxMonthRef)
-    .order('expense_date', { ascending: false })
-    .order('created_at', { ascending: false });
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      expense_date: row.expense_date,
+      month_ref: row.month_ref,
+      merchant: row.merchant,
+      category: row.category,
+      amount: Number(row.amount),
+      notes: row.notes ?? '',
+      is_sample: Boolean(row.is_sample),
+    }));
+  }
+);
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    user_id: row.user_id,
-    expense_date: row.expense_date,
-    month_ref: row.month_ref,
-    merchant: row.merchant,
-    category: row.category,
-    amount: Number(row.amount),
-    notes: row.notes ?? '',
-    is_sample: Boolean(row.is_sample),
-  }));
-}
+export const getSavingsBoxes = cache(
+  async (
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    userId: string
+  ): Promise<SavingsBox[]> => {
+    const { data } = await supabase
+      .from('savings_boxes')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: true });
 
-export async function getSavingsBoxes(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string
-): Promise<SavingsBox[]> {
-  const { data } = await supabase
-    .from('savings_boxes')
-    .select('*')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: true });
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      name: row.name,
+      institution: row.institution ?? '',
+      cdi_percentage: Number(row.cdi_percentage ?? 100),
+      target_amount: row.target_amount !== null ? Number(row.target_amount) : null,
+      color: row.color ?? '#10b981',
+      is_sample: Boolean(row.is_sample),
+    }));
+  }
+);
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    user_id: row.user_id,
-    name: row.name,
-    institution: row.institution ?? '',
-    cdi_percentage: Number(row.cdi_percentage ?? 100),
-    target_amount: row.target_amount !== null ? Number(row.target_amount) : null,
-    color: row.color ?? '#10b981',
-    is_sample: Boolean(row.is_sample),
-  }));
-}
+export const getSavingsTransactions = cache(
+  async (
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    userId: string
+  ): Promise<SavingsTransaction[]> => {
+    const { data } = await supabase
+      .from('savings_transactions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('transaction_date', { ascending: false })
+      .order('created_at', { ascending: false });
 
-export async function getSavingsTransactions(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string
-): Promise<SavingsTransaction[]> {
-  const { data } = await supabase
-    .from('savings_transactions')
-    .select('*')
-    .eq('user_id', userId)
-    .order('transaction_date', { ascending: false })
-    .order('created_at', { ascending: false });
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      box_id: row.box_id,
+      transaction_date: row.transaction_date,
+      tx_type: row.tx_type,
+      amount: Number(row.amount),
+      notes: row.notes ?? '',
+      is_sample: Boolean(row.is_sample),
+    }));
+  }
+);
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    user_id: row.user_id,
-    box_id: row.box_id,
-    transaction_date: row.transaction_date,
-    tx_type: row.tx_type,
-    amount: Number(row.amount),
-    notes: row.notes ?? '',
-    is_sample: Boolean(row.is_sample),
-  }));
-}
+export const getDebitTransactionsForMonth = cache(
+  async (
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    userId: string,
+    monthRef: string
+  ): Promise<DebitTransaction[]> => {
+    const { data } = await supabase
+      .from('debit_transactions')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('month_ref', monthRef)
+      .order('transaction_date', { ascending: false })
+      .order('created_at', { ascending: false });
 
-export async function getDebitTransactionsForMonth(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  monthRef: string
-): Promise<DebitTransaction[]> {
-  const { data } = await supabase
-    .from('debit_transactions')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('month_ref', monthRef)
-    .order('transaction_date', { ascending: false })
-    .order('created_at', { ascending: false });
-
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    user_id: row.user_id,
-    transaction_date: row.transaction_date,
-    month_ref: row.month_ref,
-    description: row.description,
-    category: row.category,
-    tx_type: row.tx_type,
-    amount: Number(row.amount),
-    notes: row.notes ?? '',
-    is_sample: Boolean(row.is_sample),
-  }));
-}
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      transaction_date: row.transaction_date,
+      month_ref: row.month_ref,
+      description: row.description,
+      category: row.category,
+      tx_type: row.tx_type,
+      amount: Number(row.amount),
+      notes: row.notes ?? '',
+      is_sample: Boolean(row.is_sample),
+    }));
+  }
+);
 
 export async function getShoppingItems(
   supabase: Awaited<ReturnType<typeof createClient>>,

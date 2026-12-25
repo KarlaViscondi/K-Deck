@@ -954,9 +954,9 @@ export async function bulkMarkCardExpensesPaidAction(input: {
     return { ok: false, error: `Erro ao marcar compras como pagas: ${error.message}` };
   }
 
-  for (const month of affectedMonths) {
-    await syncInvoicePaidSummary(supabase, userId, month, paidDate);
-  }
+  await Promise.all(
+    affectedMonths.map((month) => syncInvoicePaidSummary(supabase, userId, month, paidDate))
+  );
 
   revalidateCardRoutes();
   return {
