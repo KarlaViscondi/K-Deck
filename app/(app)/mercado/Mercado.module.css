@@ -341,29 +341,34 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .inlineInput {
-  height: 30px;
-  padding: 2px 8px;
-  border-radius: 6px;
+  height: 38px;
+  padding: 4px 10px;
+  border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-app);
   color: var(--text-primary);
-  font-size: 0.82rem;
+  font-size: 0.92rem;
+}
+
+.inlineInput:focus {
+  outline: none;
+  border-color: var(--accent-primary);
 }
 
 .inlineQty {
-  width: 64px;
+  width: 82px;
 }
 
 .inlineUnit {
-  width: 66px;
+  width: 74px;
 }
 
 .inlinePrice {
-  width: 88px;
+  width: 116px;
 }
 
 .itemRight {
@@ -507,5 +512,183 @@
   .targetGrid,
   .twoCols {
     grid-template-columns: 1fr;
+  }
+
+  .itemRow {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .itemLeft {
+    width: 100%;
+  }
+
+  .itemRight {
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 4px;
+    border-top: 1px dashed var(--border-subtle);
+  }
+}
+
+/* Autocomplete */
+.autocompleteWrap {
+  position: relative;
+  width: 100%;
+}
+
+.autocompleteList {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 35;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.autocompleteItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+
+.autocompleteItem:last-child {
+  border-bottom: 0;
+}
+
+.autocompleteItem:hover {
+  background: var(--accent-soft);
+}
+
+.autocompleteMain {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.autocompleteMeta {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.seedRow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Scanner de Preço por Câmera */
+.scannerBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.scannerViewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: #000;
+  border: 1px solid var(--border-subtle);
+}
+
+.scannerVideo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scannerGuide {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 32%;
+  bottom: 32%;
+  border: 2px dashed var(--accent-primary);
+  border-radius: 8px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 6px;
+  pointer-events: none;
+}
+
+.scannerGuide span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(9, 9, 11, 0.78);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.scannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hiddenFileInput {
+  display: none;
+}
+
+.detectedBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.detectedLabel {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.detectedChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scannerManualForm {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.spinIcon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
   }
 }

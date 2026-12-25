@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition } from 'react';
 import {
+  Camera,
   Check,
   ChevronDown,
   ChevronUp,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Badge } from '@/components/ui/Badge';
-import { formatBRL, roundMoney } from '@/lib/formatters';
+import { formatBRL, parseMoneyInput, roundMoney } from '@/lib/formatters';
 import { getTodayIsoBR } from '@/lib/months';
 import {
   calculateShoppingTotals,
@@ -22,6 +23,7 @@ import {
   findMatchingFrequentItem,
   normalizeShoppingName,
 } from '@/lib/shopping';
+import { searchShoppingSuggestions, type ShoppingSuggestion } from '@/lib/shopping-catalog';
 import {
   SHOPPING_SECTIONS,
   SHOPPING_UNITS,
@@ -38,9 +40,11 @@ import {
   deleteShoppingItemAction,
   finalizeShoppingPurchaseAction,
   saveFrequentItemAction,
+  seedShoppingCatalogAction,
   toggleShoppingItemAction,
   updateShoppingItemAction,
 } from './actions';
+import { PriceScannerModal } from './PriceScannerModal';
 import styles from './Mercado.module.css';
 
 function sortSectionItems(items: ShoppingItem[]) {
@@ -78,15 +82,22 @@ export function MercadoClient({
     setFrequentItems(initialFrequentItems);
   }
 
-  // Adição rápida
+  // Adição rápida + autocomplete
   const [quickName, setQuickName] = useState('');
   const [quickSection, setQuickSection] = useState<ShoppingSection>('Outros');
   const [manualSection, setManualSection] = useState(false);
   const [quickUnit, setQuickUnit] = useState<ShoppingUnit>('un');
   const [quickPrice, setQuickPrice] = useState('');
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
 
-  // Painel recolhível de frequentes (no mobile começa recolhido para priorizar a lista)
+  // Texto temporário de preço em edição inline (para permitir digitar "12,90" fluido)
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+
+  // Painel recolhível de frequentes
   const [frequentOpen, setFrequentOpen] = useState(false);
+
+  // Scanner de preço por câmera
+  const [scannerTarget, setScannerTarget] = useState<ShoppingItem | null>(null);
 
   // Modal Finalizar Compra
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -107,6 +118,11 @@ export function MercadoClient({
 
   const matchedFrequent = useMemo(
     () => findMatchingFrequentItem(quickName, frequentItems),
+    [quickName, frequentItems]
+  );
+
+  const suggestions = useMemo(
+    () => searchShoppingSuggestions(quickName, frequentItems, 8),
     [quickName, frequentItems]
   );
 
@@ -133,6 +149,7 @@ export function MercadoClient({
 
   function handleQuickNameChange(value: string) {
     setQuickName(value);
+    setSuggestionsOpen(Boolean(value.trim()));
     const freq = findMatchingFrequentItem(value, frequentItems);
     if (freq) {
       if (!manualSection) setQuickSection(freq.section);
@@ -147,23 +164,23 @@ export function MercadoClient({
     }
   }
 
-  function handleQuickAdd(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = quickName.trim();
-    if (!trimmed) return;
+  function addItemOptimistically(payload: {
+    name: string;
+    section: ShoppingSection;
+    unit: ShoppingUnit;
+    unit_price: number;
+  }) {
     setFeedback(null);
-
-    const parsedPrice = Number(quickPrice.replace(',', '.')) || 0;
     tempIdRef.current += 1;
     const tempId = `temp-${tempIdRef.current}`;
     const optimisticItem: ShoppingItem = {
       id: tempId,
       user_id: 'optimistic',
-      name: trimmed,
-      section: quickSection,
+      name: payload.name,
+      section: payload.section,
       quantity: 1,
-      unit: quickUnit,
-      unit_price: parsedPrice,
+      unit: payload.unit,
+      unit_price: payload.unit_price,
       is_checked: false,
       notes: '',
     };
@@ -174,14 +191,15 @@ export function MercadoClient({
     setQuickUnit('un');
     setQuickSection('Outros');
     setManualSection(false);
+    setSuggestionsOpen(false);
 
     startTransition(async () => {
       const res = await addShoppingItemAction({
-        name: trimmed,
-        section: optimisticItem.section,
+        name: payload.name,
+        section: payload.section,
         quantity: 1,
-        unit: optimisticItem.unit,
-        unit_price: optimisticItem.unit_price,
+        unit: payload.unit,
+        unit_price: payload.unit_price,
       });
 
       if (!res.ok || !res.item) {
@@ -194,7 +212,28 @@ export function MercadoClient({
     });
   }
 
-  // Atualização otimista ao marcar/desmarcar no corredor
+  function handleQuickAdd(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = quickName.trim();
+    if (!trimmed) return;
+    const parsedPrice = Math.max(0, parseMoneyInput(quickPrice || 0));
+    addItemOptimistically({
+      name: trimmed,
+      section: quickSection,
+      unit: quickUnit,
+      unit_price: parsedPrice,
+    });
+  }
+
+  function handleSelectSuggestion(s: ShoppingSuggestion) {
+    addItemOptimistically({
+      name: s.name,
+      section: s.section,
+      unit: s.unit,
+      unit_price: s.lastPrice,
+    });
+  }
+
   function handleToggleItem(item: ShoppingItem) {
     const nextChecked = !item.is_checked;
     setItems((prev) =>
@@ -204,7 +243,6 @@ export function MercadoClient({
     startTransition(async () => {
       const res = await toggleShoppingItemAction({ id: item.id, is_checked: nextChecked });
       if (!res.ok) {
-        // Rollback em caso de erro de rede/servidor
         setItems((prev) =>
           prev.map((i) => (i.id === item.id ? { ...i, is_checked: item.is_checked } : i))
         );
@@ -213,7 +251,6 @@ export function MercadoClient({
     });
   }
 
-  // Atualização otimista inline de quantidade, unidade ou preço unitário
   function handleInlineChange(
     item: ShoppingItem,
     patch: Partial<Pick<ShoppingItem, 'quantity' | 'unit' | 'unit_price'>>,
@@ -294,6 +331,18 @@ export function MercadoClient({
     });
   }
 
+  function handleSeedCatalog() {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await seedShoppingCatalogAction();
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao popular catálogo.' });
+      } else {
+        setFeedback({ type: 'ok', text: res.message ?? 'Catálogo populado!' });
+      }
+    });
+  }
+
   function handleDeleteFrequent(freq: ShoppingFrequentItem) {
     setFrequentItems((prev) => prev.filter((f) => f.id !== freq.id));
     startTransition(async () => {
@@ -338,7 +387,7 @@ export function MercadoClient({
         <div>
           <h1 className="page-title">Lista de Mercado</h1>
           <p className="page-subtitle">
-            Monte sua lista, acompanhe o carrinho no corredor e lance direto no financeiro.
+            Monte a lista em casa, preencha ou escaneie os preços no corredor e lance no financeiro.
           </p>
         </div>
       </div>
@@ -394,17 +443,48 @@ export function MercadoClient({
         </div>
       )}
 
-      {/* Adição rápida */}
+      {/* Adição rápida com Autocomplete */}
       <form onSubmit={handleQuickAdd} className={styles.quickAddCard}>
         <div className={styles.quickAddRow}>
-          <input
-            type="text"
-            className={`input ${styles.quickAddName}`}
-            placeholder="Adicionar item (ex: Arroz, Leite, Banana)..."
-            value={quickName}
-            onChange={(e) => handleQuickNameChange(e.target.value)}
-            required
-          />
+          <div className={`${styles.autocompleteWrap} ${styles.quickAddName}`}>
+            <input
+              type="text"
+              className="input"
+              placeholder="Adicionar item (digite para autocompletar)..."
+              value={quickName}
+              onChange={(e) => handleQuickNameChange(e.target.value)}
+              onFocus={() => {
+                if (quickName.trim()) setSuggestionsOpen(true);
+              }}
+              onBlur={() => {
+                // Pequeno delay para permitir clique na sugestão antes de fechar
+                setTimeout(() => setSuggestionsOpen(false), 160);
+              }}
+              required
+            />
+
+            {suggestionsOpen && suggestions.length > 0 && (
+              <div className={styles.autocompleteList} role="listbox">
+                {suggestions.map((s) => (
+                  <button
+                    key={s.normalizedName}
+                    type="button"
+                    className={styles.autocompleteItem}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      handleSelectSuggestion(s);
+                    }}
+                  >
+                    <span className={styles.autocompleteMain}>{s.name}</span>
+                    <span className={styles.autocompleteMeta}>
+                      {s.section}
+                      {s.lastPrice > 0 ? ` · ${formatBRL(s.lastPrice)}` : ''}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           <select
             className="select"
@@ -445,18 +525,18 @@ export function MercadoClient({
           <span className={styles.frequentHint}>
             <Sparkles size={14} />
             {matchedFrequent
-              ? `Item frequente detectado · Último preço: ${formatBRL(matchedFrequent.last_price)}`
-              : `Seção sugerida automaticamente: ${quickSection}`}
+              ? `Item frequente · Último preço: ${formatBRL(matchedFrequent.last_price)}`
+              : `Seção sugerida: ${quickSection} (preço opcional até chegar no mercado)`}
           </span>
 
           <div className={styles.itemInlineRow}>
-            <label htmlFor="quick-price-input">Preço estimado (R$):</label>
+            <label htmlFor="quick-price-input">Preço (opcional):</label>
             <input
               id="quick-price-input"
               type="text"
               inputMode="decimal"
               className={`${styles.inlineInput} ${styles.inlinePrice}`}
-              placeholder="0,00"
+              placeholder="R$ 0,00"
               value={quickPrice}
               onChange={(e) => setQuickPrice(e.target.value)}
             />
@@ -472,7 +552,7 @@ export function MercadoClient({
               <ShoppingCart size={28} />
               <strong>Sua lista de mercado está vazia.</strong>
               <span>
-                Digite um item acima ou adicione pelos Itens Frequentes com 1 clique.
+                Digite um item acima (com autocomplete) ou adicione pelos Itens Frequentes.
               </span>
             </div>
           ) : (
@@ -503,6 +583,12 @@ export function MercadoClient({
                       const isSavedFrequent = frequentItems.some(
                         (f) => f.normalized_name === normalizeShoppingName(item.name)
                       );
+                      const priceDisplay =
+                        priceDrafts[item.id] !== undefined
+                          ? priceDrafts[item.id]
+                          : item.unit_price > 0
+                            ? item.unit_price.toFixed(2).replace('.', ',')
+                            : '';
 
                       return (
                         <div
@@ -575,21 +661,39 @@ export function MercadoClient({
                                 </select>
 
                                 <input
-                                  type="number"
-                                  step="0.01"
-                                  min="0"
+                                  type="text"
+                                  inputMode="decimal"
+                                  placeholder="R$ 0,00"
                                   aria-label={`Preço unitário de ${item.name}`}
                                   className={`${styles.inlineInput} ${styles.inlinePrice}`}
-                                  value={item.unit_price}
+                                  value={priceDisplay}
                                   onChange={(e) => {
-                                    const price = Math.max(0, Number(e.target.value) || 0);
-                                    handleInlineChange(item, { unit_price: price }, false);
+                                    const raw = e.target.value;
+                                    setPriceDrafts((prev) => ({ ...prev, [item.id]: raw }));
+                                    const parsed = Math.max(0, parseMoneyInput(raw || 0));
+                                    handleInlineChange(item, { unit_price: parsed }, false);
                                   }}
                                   onBlur={(e) => {
-                                    const price = Math.max(0, Number(e.target.value) || 0);
-                                    handleInlineChange(item, { unit_price: price }, true);
+                                    const raw = e.target.value;
+                                    const parsed = Math.max(0, parseMoneyInput(raw || 0));
+                                    setPriceDrafts((prev) => {
+                                      const next = { ...prev };
+                                      delete next[item.id];
+                                      return next;
+                                    });
+                                    handleInlineChange(item, { unit_price: parsed }, true);
                                   }}
                                 />
+
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-icon"
+                                  title="Escanear preço com a câmera"
+                                  aria-label={`Escanear preço de ${item.name}`}
+                                  onClick={() => setScannerTarget(item)}
+                                >
+                                  <Camera size={16} />
+                                </button>
                               </div>
                             </div>
                           </div>
@@ -649,10 +753,22 @@ export function MercadoClient({
 
             {frequentOpen && (
               <div className={styles.frequentBody}>
+                <div className={styles.seedRow}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={handleSeedCatalog}
+                    disabled={isPending}
+                  >
+                    <Sparkles size={14} />
+                    Popular catálogo básico (+100 itens)
+                  </button>
+                </div>
+
                 {frequentItems.length === 0 ? (
                   <p className={styles.frequentItemMeta}>
-                    Ao finalizar compras ou clicar na estrela de um item, ele aparece aqui para
-                    adição com 1 clique.
+                    Clique acima para popular os itens mais comuns de supermercado ou finalize uma
+                    compra para salvar automaticamente.
                   </p>
                 ) : (
                   frequentItems.map((freq) => {
@@ -701,6 +817,22 @@ export function MercadoClient({
           </div>
         </aside>
       </div>
+
+      {/* Modal Leitor de Preço por Câmera */}
+      <PriceScannerModal
+        open={Boolean(scannerTarget)}
+        itemName={scannerTarget?.name ?? ''}
+        onClose={() => setScannerTarget(null)}
+        onSelectPrice={(price) => {
+          if (!scannerTarget) return;
+          setPriceDrafts((prev) => {
+            const next = { ...prev };
+            delete next[scannerTarget.id];
+            return next;
+          });
+          handleInlineChange(scannerTarget, { unit_price: price }, true);
+        }}
+      />
 
       {/* Modal Finalizar Compra */}
       <Modal

@@ -23,6 +23,10 @@ import {
   detectShoppingSection,
   normalizeShoppingName,
 } from '../shopping';
+import {
+  extractPricesFromOcrText,
+  searchShoppingSuggestions,
+} from '../shopping-catalog';
 import type {
   CreditCardExpense,
   FamilyMember,
@@ -648,4 +652,25 @@ test('15. Lista de mercado auto-categoriza seções sem acento e calcula totais 
   assert.equal(totals.checkedCount, 1);
   assert.equal(totals.cartTotal, 51);
   assert.equal(totals.listTotal, 58.5);
+});
+
+test('16. Autocomplete do mercado e extração de preços por OCR funcionam corretamente', () => {
+  const suggestions = searchShoppingSuggestions('lei', [
+    {
+      id: 'f1',
+      user_id: 'u1',
+      name: 'Leite Integral Piracanjuba',
+      normalized_name: 'leite integral piracanjuba',
+      section: 'Laticínios',
+      default_unit: 'L',
+      last_price: 5.49,
+      times_bought: 4,
+    },
+  ]);
+  assert.ok(suggestions.length >= 2);
+  assert.equal(suggestions[0].name, 'Leite Integral Piracanjuba');
+  assert.equal(suggestions[0].lastPrice, 5.49);
+
+  const ocrPrices = extractPricesFromOcrText('OFERTA R$ 12,99 UN  ATACADO 10.49  COD 789123456');
+  assert.deepEqual(ocrPrices, [12.99, 10.49]);
 });

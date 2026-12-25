@@ -10,6 +10,7 @@ import {
   isValidShoppingSection,
   normalizeShoppingName,
 } from '@/lib/shopping';
+import { DEFAULT_SHOPPING_CATALOG } from '@/lib/shopping-catalog';
 import {
   SHOPPING_UNITS,
   type ShoppingItem,
@@ -304,6 +305,34 @@ export async function deleteFrequentItemAction(id: string): Promise<ShoppingActi
 
   revalidateMarketRoutes();
   return { ok: true };
+}
+
+export async function seedShoppingCatalogAction(): Promise<ShoppingActionResult> {
+  const { supabase, userId } = await requireAuth();
+
+  const rows = DEFAULT_SHOPPING_CATALOG.map((item) => ({
+    user_id: userId,
+    name: item.name,
+    normalized_name: normalizeShoppingName(item.name),
+    section: item.section,
+    default_unit: item.default_unit,
+    last_price: 0,
+    times_bought: 0,
+  }));
+
+  const { error } = await supabase
+    .from('shopping_frequent_items')
+    .upsert(rows, { onConflict: 'user_id,normalized_name', ignoreDuplicates: true });
+
+  if (error) {
+    return { ok: false, error: `Erro ao popular catálogo: ${error.message}` };
+  }
+
+  revalidateMarketRoutes();
+  return {
+    ok: true,
+    message: `Catálogo com ${rows.length} itens comuns carregado para autocompletar!`,
+  };
 }
 
 export async function finalizeShoppingPurchaseAction(input: {
