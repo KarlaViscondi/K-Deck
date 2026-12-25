@@ -757,3 +757,21 @@ test('19. Deduplicação ignora sufixo "- Parcela X/Y" ao comparar com históric
   });
   assert.equal(fpOld, fpNew);
 });
+
+test('20. Deduplicação de parcelas reconhece mesma parcela mesmo quando Nubank carimba nova data de fechamento', () => {
+  const fpGenerated = buildCardImportFingerprint({
+    purchase_date: '2026-11-04',
+    description: 'Oticas Montanini',
+    amount: 75,
+    installment_current: 3,
+    installment_total: 10,
+  });
+  const fpOfxNextMonth = buildCardImportFingerprint({
+    purchase_date: '2026-12-04',
+    description: 'Oticas Montanini - Parcela 3/10',
+    amount: 75,
+    installment_current: 3,
+    installment_total: 10,
+  });
+  assert.equal(fpGenerated, fpOfxNextMonth);
+});

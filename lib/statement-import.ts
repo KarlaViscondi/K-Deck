@@ -576,8 +576,9 @@ export function buildCardImportFingerprint(params: {
   installment_current: number;
   installment_total: number;
 }): string {
+  const isInstallment = params.installment_total > 1;
   return [
-    params.purchase_date.slice(0, 10),
+    isInstallment ? 'parcel' : params.purchase_date.slice(0, 10),
     normalizeImportKeyText(stripInstallmentSuffix(params.description)),
     roundMoney(params.amount).toFixed(2),
     `${params.installment_current}/${params.installment_total}`,
