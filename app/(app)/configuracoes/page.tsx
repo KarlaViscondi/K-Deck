@@ -2,6 +2,7 @@ import {
   requireAuth,
   getOrCreateUserSettings,
   getFamilyMembers,
+  getMonthlyIncomeOverrides,
 } from '@/lib/data';
 import { resolveMonthParam } from '@/lib/months';
 import ConfiguracoesClient from './ConfiguracoesClient';
@@ -15,25 +16,27 @@ export default async function ConfiguracoesPage({
   const monthRef = resolveMonthParam(params.mes);
   const { supabase, userId } = await requireAuth();
 
-  const [settings, familyMembers, sampleBills, sampleCard, sampleVa] = await Promise.all([
-    getOrCreateUserSettings(supabase, userId),
-    getFamilyMembers(supabase, userId),
-    supabase
-      .from('household_bills')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .eq('is_sample', true),
-    supabase
-      .from('credit_card_expenses')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .eq('is_sample', true),
-    supabase
-      .from('va_expenses')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .eq('is_sample', true),
-  ]);
+  const [settings, familyMembers, incomeOverrides, sampleBills, sampleCard, sampleVa] =
+    await Promise.all([
+      getOrCreateUserSettings(supabase, userId),
+      getFamilyMembers(supabase, userId),
+      getMonthlyIncomeOverrides(supabase, userId),
+      supabase
+        .from('household_bills')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .eq('is_sample', true),
+      supabase
+        .from('credit_card_expenses')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .eq('is_sample', true),
+      supabase
+        .from('va_expenses')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .eq('is_sample', true),
+    ]);
 
   const hasSampleData =
     (sampleBills.count ?? 0) > 0 ||
@@ -46,6 +49,7 @@ export default async function ConfiguracoesPage({
       monthRef={monthRef}
       settings={settings}
       familyMembers={familyMembers}
+      incomeOverrides={incomeOverrides}
       hasSampleData={hasSampleData}
     />
   );

@@ -8,6 +8,7 @@ import {
   buildWhatsAppSummary,
   calculateDailyCdiRate,
   calculateSavingsBoxSummary,
+  resolveMonthlyIncome,
 } from '../calculations';
 import { clampDayToMonth, addMonths } from '../months';
 import { splitAmountEqually, recalculateSplitAmounts } from '../formatters';
@@ -673,4 +674,47 @@ test('16. Autocomplete do mercado e extração de preços por OCR funcionam corr
 
   const ocrPrices = extractPricesFromOcrText('OFERTA R$ 12,99 UN  ATACADO 10.49  COD 789123456');
   assert.deepEqual(ocrPrices, [12.99, 10.49]);
+});
+
+test('17. Histórico de reajustes aplica novo VA e novo Salário apenas a partir do mês de vigência', () => {
+  const base = {
+    monthly_salary: 2299.32,
+    monthly_va_credit: 600,
+    va_initial_balance: 0,
+    va_start_month: '2026-11',
+  };
+  const overrides = [
+    {
+      effective_month: '2026-12',
+      monthly_salary: null,
+      monthly_va_credit: 800,
+    },
+    {
+      effective_month: '2027-01',
+      monthly_salary: 2600,
+      monthly_va_credit: null,
+    },
+  ];
+
+  assert.deepEqual(resolveMonthlyIncome(base, overrides, '2026-11'), {
+    salary: 2299.32,
+    vaCredit: 600,
+  });
+  assert.deepEqual(resolveMonthlyIncome(base, overrides, '2026-12'), {
+    salary: 2299.32,
+    vaCredit: 800,
+  });
+  assert.deepEqual(resolveMonthlyIncome(base, overrides, '2027-01'), {
+    salary: 2600,
+    vaCredit: 800,
+  });
+
+  const novVa = calculateVaMonth(base, [{ month_ref: '2026-11', amount: 500 }], '2026-11', overrides);
+  assert.equal(novVa.monthlyCredit, 600);
+  assert.equal(novVa.finalBalance, 100);
+
+  const dezVa = calculateVaMonth(base, [{ month_ref: '2026-11', amount: 500 }], '2026-12', overrides);
+  assert.equal(dezVa.previousBalance, 100);
+  assert.equal(dezVa.monthlyCredit, 800);
+  assert.equal(dezVa.finalBalance, 900);
 });

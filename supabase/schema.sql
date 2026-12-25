@@ -622,3 +622,38 @@ create policy "shopping_frequent_items_update_own" on public.shopping_frequent_i
 drop policy if exists "shopping_frequent_items_delete_own" on public.shopping_frequent_items;
 create policy "shopping_frequent_items_delete_own" on public.shopping_frequent_items
   for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- ============================================================================
+-- 10. Histórico de Reajustes (Salário e VA por vigência a partir de YYYY-MM)
+-- ============================================================================
+create table if not exists public.monthly_income_overrides (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  effective_month text not null check (effective_month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  monthly_salary numeric(12, 2) null check (monthly_salary is null or monthly_salary >= 0),
+  monthly_va_credit numeric(12, 2) null check (monthly_va_credit is null or monthly_va_credit >= 0),
+  notes text not null default '',
+  created_at timestamptz not null default now(),
+  constraint uq_monthly_income_overrides_user_month unique (user_id, effective_month)
+);
+
+create index if not exists idx_monthly_income_overrides_user_month
+  on public.monthly_income_overrides (user_id, effective_month);
+
+revoke all on table public.monthly_income_overrides from anon;
+grant select, insert, update, delete on table public.monthly_income_overrides to authenticated;
+
+alter table public.monthly_income_overrides enable row level security;
+
+drop policy if exists "monthly_income_overrides_select_own" on public.monthly_income_overrides;
+create policy "monthly_income_overrides_select_own" on public.monthly_income_overrides
+  for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "monthly_income_overrides_insert_own" on public.monthly_income_overrides;
+create policy "monthly_income_overrides_insert_own" on public.monthly_income_overrides
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists "monthly_income_overrides_update_own" on public.monthly_income_overrides;
+create policy "monthly_income_overrides_update_own" on public.monthly_income_overrides
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+drop policy if exists "monthly_income_overrides_delete_own" on public.monthly_income_overrides;
+create policy "monthly_income_overrides_delete_own" on public.monthly_income_overrides
+  for delete to authenticated using ((select auth.uid()) = user_id);

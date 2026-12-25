@@ -587,3 +587,77 @@ export async function clearSampleDataAction(): Promise<ActionResult> {
     message: 'Dados de exemplo removidos. Seus lançamentos reais foram preservados.',
   };
 }
+
+export async function saveIncomeOverrideAction(input: {
+  effective_month: string;
+  monthly_salary?: string | number | null;
+  monthly_va_credit?: string | number | null;
+  notes?: string;
+}): Promise<ActionResult> {
+  const { supabase, userId } = await requireAuth();
+
+  if (!isValidMonthRef(input.effective_month)) {
+    return { ok: false, error: 'Informe um mês de início válido (YYYY-MM).' };
+  }
+
+  const hasSalary =
+    input.monthly_salary !== undefined &&
+    input.monthly_salary !== null &&
+    String(input.monthly_salary).trim() !== '';
+  const hasVa =
+    input.monthly_va_credit !== undefined &&
+    input.monthly_va_credit !== null &&
+    String(input.monthly_va_credit).trim() !== '';
+
+  if (!hasSalary && !hasVa) {
+    return { ok: false, error: 'Informe ao menos o novo Salário ou o novo Vale Alimentação.' };
+  }
+
+  const salaryVal = hasSalary ? parseMoneyInput(input.monthly_salary!) : null;
+  const vaVal = hasVa ? parseMoneyInput(input.monthly_va_credit!) : null;
+
+  if (salaryVal !== null && (!Number.isFinite(salaryVal) || salaryVal < 0)) {
+    return { ok: false, error: 'Valor de salário inválido.' };
+  }
+  if (vaVal !== null && (!Number.isFinite(vaVal) || vaVal < 0)) {
+    return { ok: false, error: 'Valor de Vale Alimentação inválido.' };
+  }
+
+  const { error } = await supabase.from('monthly_income_overrides').upsert(
+    {
+      user_id: userId,
+      effective_month: input.effective_month,
+      monthly_salary: salaryVal,
+      monthly_va_credit: vaVal,
+      notes: (input.notes ?? '').trim(),
+    },
+    { onConflict: 'user_id,effective_month' }
+  );
+
+  if (error) {
+    return { ok: false, error: `Erro ao salvar reajuste: ${error.message}` };
+  }
+
+  revalidateAll();
+  return {
+    ok: true,
+    message: `Reajuste salvo a partir de ${input.effective_month}! Meses anteriores foram preservados.`,
+  };
+}
+
+export async function deleteIncomeOverrideAction(id: string): Promise<ActionResult> {
+  const { supabase, userId } = await requireAuth();
+
+  const { error } = await supabase
+    .from('monthly_income_overrides')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', userId);
+
+  if (error) {
+    return { ok: false, error: `Erro ao remover reajuste: ${error.message}` };
+  }
+
+  revalidateAll();
+  return { ok: true, message: 'Reajuste removido.' };
+}

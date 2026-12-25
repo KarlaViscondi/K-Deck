@@ -17,10 +17,15 @@ import {
   deleteFamilyMemberAction,
   loadSampleDataAction,
   clearSampleDataAction,
+  saveIncomeOverrideAction,
+  deleteIncomeOverrideAction,
 } from './actions';
+import { formatBRL } from '@/lib/formatters';
+import { formatMonthLong } from '@/lib/months';
 import {
   FAMILY_COLOR_PRESETS,
   type FamilyMember,
+  type MonthlyIncomeOverride,
   type UserSettings,
 } from '@/lib/types';
 import { Badge } from '@/components/ui/Badge';
@@ -31,11 +36,13 @@ export default function ConfiguracoesClient({
   monthRef,
   settings,
   familyMembers,
+  incomeOverrides,
   hasSampleData,
 }: {
   monthRef: string;
   settings: UserSettings;
   familyMembers: FamilyMember[];
+  incomeOverrides: MonthlyIncomeOverride[];
   hasSampleData: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -61,6 +68,47 @@ export default function ConfiguracoesClient({
     name: '',
     color: FAMILY_COLOR_PRESETS[0],
   });
+
+  const [overrideForm, setOverrideForm] = useState({
+    effective_month: monthRef,
+    monthly_salary: '',
+    monthly_va_credit: '',
+    notes: '',
+  });
+
+  function handleSaveOverride(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await saveIncomeOverrideAction(overrideForm);
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao salvar reajuste.' });
+        return;
+      }
+      setOverrideForm((prev) => ({
+        ...prev,
+        monthly_salary: '',
+        monthly_va_credit: '',
+        notes: '',
+      }));
+      setFeedback({ type: 'ok', text: res.message ?? 'Reajuste salvo!' });
+    });
+  }
+
+  function handleDeleteOverride(override: MonthlyIncomeOverride) {
+    if (!window.confirm(`Remover o reajuste de ${formatMonthLong(override.effective_month)}?`)) {
+      return;
+    }
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await deleteIncomeOverrideAction(override.id);
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao remover reajuste.' });
+      } else {
+        setFeedback({ type: 'ok', text: res.message ?? 'Reajuste removido.' });
+      }
+    });
+  }
 
   function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
@@ -311,6 +359,122 @@ export default function ConfiguracoesClient({
             </button>
           </div>
         </form>
+      </section>
+
+      {/* Histórico de Reajustes (Salário e VA por vigência) */}
+      <section className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h2 className={styles.cardTitle}>Histórico de Reajustes (Salário e VA)</h2>
+          <p className={styles.cardSub}>
+            Defina novos valores <strong>a partir de um mês</strong> sem alterar o histórico dos
+            meses anteriores. Preencha apenas o campo que teve aumento.
+          </p>
+        </div>
+
+        <form onSubmit={handleSaveOverride} className={styles.form}>
+          <div className={styles.gridTwo}>
+            <div className="field">
+              <label htmlFor="ovr-month">Válido a partir de</label>
+              <input
+                id="ovr-month"
+                type="month"
+                className="input"
+                required
+                value={overrideForm.effective_month}
+                onChange={(e) =>
+                  setOverrideForm({ ...overrideForm, effective_month: e.target.value })
+                }
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="ovr-notes">Motivo / Observação (opcional)</label>
+              <input
+                id="ovr-notes"
+                type="text"
+                className="input"
+                placeholder="Ex: Reajuste anual VA"
+                value={overrideForm.notes}
+                onChange={(e) => setOverrideForm({ ...overrideForm, notes: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className={styles.gridTwo}>
+            <div className="field">
+              <label htmlFor="ovr-salary">Novo Salário (R$) — opcional</label>
+              <input
+                id="ovr-salary"
+                type="text"
+                inputMode="decimal"
+                className="input"
+                placeholder="Manter atual"
+                value={overrideForm.monthly_salary}
+                onChange={(e) =>
+                  setOverrideForm({ ...overrideForm, monthly_salary: e.target.value })
+                }
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="ovr-va">Novo VA Mensal (R$) — opcional</label>
+              <input
+                id="ovr-va"
+                type="text"
+                inputMode="decimal"
+                className="input"
+                placeholder="Manter atual"
+                value={overrideForm.monthly_va_credit}
+                onChange={(e) =>
+                  setOverrideForm({ ...overrideForm, monthly_va_credit: e.target.value })
+                }
+              />
+            </div>
+          </div>
+
+          <div className={styles.formFooter}>
+            <button type="submit" className="btn btn-primary" disabled={isPending}>
+              <Save size={16} />
+              {isPending ? 'Salvando...' : 'Adicionar / Atualizar reajuste'}
+            </button>
+          </div>
+        </form>
+
+        {incomeOverrides.length > 0 && (
+          <div className={styles.memberList}>
+            {incomeOverrides.map((ovr) => (
+              <div key={ovr.id} className={styles.memberRow}>
+                <div className={styles.memberLeft}>
+                  <div>
+                    <div className={styles.memberNameLine}>
+                      <strong>A partir de {formatMonthLong(ovr.effective_month)}</strong>
+                      {ovr.notes && <Badge variant="neutral">{ovr.notes}</Badge>}
+                    </div>
+                    <span className={styles.cardSub}>
+                      {ovr.monthly_salary !== null
+                        ? `Salário: ${formatBRL(ovr.monthly_salary)}`
+                        : 'Salário: mantém anterior'}
+                      {' · '}
+                      {ovr.monthly_va_credit !== null
+                        ? `VA: ${formatBRL(ovr.monthly_va_credit)}`
+                        : 'VA: mantém anterior'}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-icon"
+                  title="Remover reajuste"
+                  aria-label="Remover reajuste"
+                  onClick={() => handleDeleteOverride(ovr)}
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Familiares do Cartão */}

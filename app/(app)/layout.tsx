@@ -5,8 +5,9 @@ import {
   getHouseholdBillsForMonth,
   getCardExpensesForMonth,
   getDebitTransactionsForMonth,
+  getMonthlyIncomeOverrides,
 } from '@/lib/data';
-import { calculateRealBudget } from '@/lib/calculations';
+import { calculateRealBudget, resolveMonthlyIncome } from '@/lib/calculations';
 import { roundMoney } from '@/lib/formatters';
 import { getCurrentMonthRef } from '@/lib/months';
 import { AppShell } from '@/components/layout/AppShell';
@@ -19,16 +20,18 @@ export default async function ProtectedAppLayout({
   const { supabase, userId, email } = await requireAuth();
   const currentMonth = getCurrentMonthRef();
 
-  const [settings, bills, cardExpenses, debitTransactions] = await Promise.all([
+  const [settings, bills, cardExpenses, debitTransactions, incomeOverrides] = await Promise.all([
     getOrCreateUserSettings(supabase, userId),
     getHouseholdBillsForMonth(supabase, userId, currentMonth),
     getCardExpensesForMonth(supabase, userId, currentMonth),
     getDebitTransactionsForMonth(supabase, userId, currentMonth),
+    getMonthlyIncomeOverrides(supabase, userId),
   ]);
 
   const hasAnyActivity =
     bills.length > 0 || cardExpenses.length > 0 || debitTransactions.length > 0;
-  const effectiveSalary = hasAnyActivity ? settings.monthly_salary : 0;
+  const { salary: monthSalary } = resolveMonthlyIncome(settings, incomeOverrides, currentMonth);
+  const effectiveSalary = hasAnyActivity ? monthSalary : 0;
 
   const budget = calculateRealBudget(effectiveSalary, bills, cardExpenses);
   const debitExpensesTotal = debitTransactions

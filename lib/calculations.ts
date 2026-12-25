@@ -5,11 +5,48 @@ import type {
   FamilyMember,
   FamilyPayment,
   HouseholdBill,
+  MonthlyIncomeOverride,
   SavingsBox,
   SavingsTransaction,
   UserSettings,
   VaExpense,
 } from './types';
+
+/**
+ * Resolve salário e crédito VA vigentes para um determinado mês (YYYY-MM),
+ * aplicando em ordem cronológica os reajustes com effective_month <= monthRef.
+ */
+export function resolveMonthlyIncome(
+  settings: Pick<UserSettings, 'monthly_salary' | 'monthly_va_credit'>,
+  overrides: Pick<
+    MonthlyIncomeOverride,
+    'effective_month' | 'monthly_salary' | 'monthly_va_credit'
+  >[],
+  monthRef: string
+): { salary: number; vaCredit: number } {
+  let salary = roundMoney(Number(settings.monthly_salary) || 0);
+  let vaCredit = roundMoney(Number(settings.monthly_va_credit) || 0);
+
+  if (overrides.length === 0) {
+    return { salary, vaCredit };
+  }
+
+  const sorted = [...overrides].sort((a, b) =>
+    compareMonths(a.effective_month, b.effective_month)
+  );
+
+  for (const item of sorted) {
+    if (compareMonths(item.effective_month, monthRef) > 0) break;
+    if (item.monthly_salary !== null && item.monthly_salary !== undefined) {
+      salary = roundMoney(Number(item.monthly_salary) || 0);
+    }
+    if (item.monthly_va_credit !== null && item.monthly_va_credit !== undefined) {
+      vaCredit = roundMoney(Number(item.monthly_va_credit) || 0);
+    }
+  }
+
+  return { salary, vaCredit };
+}
 
 export interface RealBudgetSummary {
   salary: number;
@@ -411,7 +448,11 @@ export function calculateFamilySettlement(
 export function calculateVaMonth(
   settings: Pick<UserSettings, 'monthly_va_credit' | 'va_initial_balance' | 'va_start_month'>,
   allVaExpenses: Pick<VaExpense, 'month_ref' | 'amount'>[],
-  targetMonth: string
+  targetMonth: string,
+  incomeOverrides: Pick<
+    MonthlyIncomeOverride,
+    'effective_month' | 'monthly_salary' | 'monthly_va_credit'
+  >[] = []
 ): VaMonthSummary {
   const spentByMonth = new Map<string, number>();
   for (const exp of allVaExpenses) {
@@ -437,7 +478,6 @@ export function calculateVaMonth(
   }
 
   const timeline = listMonthsBetween(settings.va_start_month, targetMonth);
-  const monthlyCredit = roundMoney(Number(settings.monthly_va_credit) || 0);
   let runningPrevious = roundMoney(Number(settings.va_initial_balance) || 0);
 
   let currentSummary: VaMonthSummary = {
@@ -454,6 +494,11 @@ export function calculateVaMonth(
   };
 
   for (const month of timeline) {
+    const { vaCredit: monthlyCredit } = resolveMonthlyIncome(
+      { monthly_salary: 0, monthly_va_credit: settings.monthly_va_credit },
+      incomeOverrides,
+      month
+    );
     const spent = spentByMonth.get(month) ?? 0;
     const totalAvailable = roundMoney(runningPrevious + monthlyCredit);
     const finalBalance = roundMoney(totalAvailable - spent);
@@ -495,12 +540,16 @@ export function calculateVaMonth(
 export function calculateVaYearEvolution(
   settings: Pick<UserSettings, 'monthly_va_credit' | 'va_initial_balance' | 'va_start_month'>,
   allVaExpenses: Pick<VaExpense, 'month_ref' | 'amount'>[],
-  year: number
+  year: number,
+  incomeOverrides: Pick<
+    MonthlyIncomeOverride,
+    'effective_month' | 'monthly_salary' | 'monthly_va_credit'
+  >[] = []
 ): VaMonthSummary[] {
   const rows: VaMonthSummary[] = [];
   for (let m = 1; m <= 12; m += 1) {
     const monthRef = `${String(year).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
-    rows.push(calculateVaMonth(settings, allVaExpenses, monthRef));
+    rows.push(calculateVaMonth(settings, allVaExpenses, monthRef, incomeOverrides));
   }
   return rows;
 }

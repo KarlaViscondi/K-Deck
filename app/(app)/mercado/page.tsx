@@ -1,5 +1,6 @@
 import {
   getAllVaExpensesUpTo,
+  getMonthlyIncomeOverrides,
   getOrCreateUserSettings,
   getShoppingFrequentItems,
   getShoppingItems,
@@ -18,14 +19,16 @@ export default async function MercadoPage({
   const params = await searchParams;
   const monthRef = resolveMonthParam(params.mes) || getCurrentMonthRef();
 
-  const [settings, allVaExpenses, shoppingItems, frequentItems] = await Promise.all([
-    getOrCreateUserSettings(supabase, userId),
-    getAllVaExpensesUpTo(supabase, userId, monthRef),
-    getShoppingItems(supabase, userId),
-    getShoppingFrequentItems(supabase, userId),
-  ]);
+  const [settings, allVaExpenses, shoppingItems, frequentItems, incomeOverrides] =
+    await Promise.all([
+      getOrCreateUserSettings(supabase, userId),
+      getAllVaExpensesUpTo(supabase, userId, monthRef),
+      getShoppingItems(supabase, userId),
+      getShoppingFrequentItems(supabase, userId),
+      getMonthlyIncomeOverrides(supabase, userId),
+    ]);
 
-  const vaSummary = calculateVaMonth(settings, allVaExpenses, monthRef);
+  const vaSummary = calculateVaMonth(settings, allVaExpenses, monthRef, incomeOverrides);
 
   return (
     <MercadoClient

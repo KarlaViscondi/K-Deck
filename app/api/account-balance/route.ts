@@ -5,8 +5,9 @@ import {
   getHouseholdBillsForMonth,
   getCardExpensesForMonth,
   getDebitTransactionsForMonth,
+  getMonthlyIncomeOverrides,
 } from '@/lib/data';
-import { calculateRealBudget } from '@/lib/calculations';
+import { calculateRealBudget, resolveMonthlyIncome } from '@/lib/calculations';
 import { roundMoney } from '@/lib/formatters';
 import { resolveMonthParam } from '@/lib/months';
 
@@ -21,16 +22,18 @@ export async function GET(request: NextRequest) {
 
   const monthRef = resolveMonthParam(request.nextUrl.searchParams.get('mes') ?? undefined);
 
-  const [settings, bills, cardExpenses, debitTransactions] = await Promise.all([
+  const [settings, bills, cardExpenses, debitTransactions, incomeOverrides] = await Promise.all([
     getOrCreateUserSettings(supabase, userId),
     getHouseholdBillsForMonth(supabase, userId, monthRef),
     getCardExpensesForMonth(supabase, userId, monthRef),
     getDebitTransactionsForMonth(supabase, userId, monthRef),
+    getMonthlyIncomeOverrides(supabase, userId),
   ]);
 
   const hasAnyActivity =
     bills.length > 0 || cardExpenses.length > 0 || debitTransactions.length > 0;
-  const effectiveSalary = hasAnyActivity ? settings.monthly_salary : 0;
+  const { salary: monthSalary } = resolveMonthlyIncome(settings, incomeOverrides, monthRef);
+  const effectiveSalary = hasAnyActivity ? monthSalary : 0;
 
   const budget = calculateRealBudget(effectiveSalary, bills, cardExpenses);
   const debitExpensesTotal = debitTransactions

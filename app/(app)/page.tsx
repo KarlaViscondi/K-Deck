@@ -24,12 +24,14 @@ import {
   getAllVaExpensesUpTo,
   getSavingsBoxes,
   getSavingsTransactions,
+  getMonthlyIncomeOverrides,
 } from '@/lib/data';
 import {
   calculateRealBudget,
   calculateInvoiceCashflow,
   calculateVaMonth,
   calculateSavingsBoxSummary,
+  resolveMonthlyIncome,
 } from '@/lib/calculations';
 import { formatBRL, formatPercent, roundMoney } from '@/lib/formatters';
 import {
@@ -66,6 +68,7 @@ export default async function DashboardPage({
     vaExpenses,
     savingsBoxes,
     savingsTransactions,
+    incomeOverrides,
   ] = await Promise.all([
     getOrCreateUserSettings(supabase, userId),
     getFamilyMembers(supabase, userId),
@@ -77,6 +80,7 @@ export default async function DashboardPage({
     getAllVaExpensesUpTo(supabase, userId, monthRef),
     getSavingsBoxes(supabase, userId),
     getSavingsTransactions(supabase, userId),
+    getMonthlyIncomeOverrides(supabase, userId),
   ]);
 
   const debitExpensesTotal = roundMoney(
@@ -94,7 +98,8 @@ export default async function DashboardPage({
     householdBills.length > 0 ||
     cardExpenses.length > 0 ||
     debitTransactions.length > 0;
-  const effectiveSalary = hasAnyActivity ? settings.monthly_salary : 0;
+  const { salary: monthSalary } = resolveMonthlyIncome(settings, incomeOverrides, monthRef);
+  const effectiveSalary = hasAnyActivity ? monthSalary : 0;
 
   const budget = calculateRealBudget(effectiveSalary, householdBills, cardExpenses);
   const availableAfterAll = roundMoney(
@@ -137,7 +142,7 @@ export default async function DashboardPage({
     invoiceStatus.my_part_paid,
     invoiceStatus.paid_date
   );
-  const va = calculateVaMonth(settings, vaExpenses, monthRef);
+  const va = calculateVaMonth(settings, vaExpenses, monthRef, incomeOverrides);
 
   const q = `?mes=${encodeURIComponent(monthRef)}`;
   const vaBadgeVariant =

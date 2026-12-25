@@ -235,3 +235,13 @@ export interface ShoppingFrequentItem {
   times_bought: number;
   created_at?: string;
 }
+
+export interface MonthlyIncomeOverride {
+  id: string;
+  user_id: string;
+  effective_month: string; // YYYY-MM
+  monthly_salary: number | null;
+  monthly_va_credit: number | null;
+  notes: string;
+  created_at?: string;
+}

@@ -9,6 +9,7 @@ import type {
   FamilyMember,
   FamilyPayment,
   HouseholdBill,
+  MonthlyIncomeOverride,
   SavingsBox,
   SavingsTransaction,
   ShoppingFrequentItem,
@@ -373,3 +374,26 @@ export async function getShoppingFrequentItems(
     created_at: row.created_at,
   }));
 }
+
+export const getMonthlyIncomeOverrides = cache(
+  async (
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    userId: string
+  ): Promise<MonthlyIncomeOverride[]> => {
+    const { data } = await supabase
+      .from('monthly_income_overrides')
+      .select('*')
+      .eq('user_id', userId)
+      .order('effective_month', { ascending: true });
+
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      effective_month: row.effective_month,
+      monthly_salary: row.monthly_salary !== null ? Number(row.monthly_salary) : null,
+      monthly_va_credit: row.monthly_va_credit !== null ? Number(row.monthly_va_credit) : null,
+      notes: row.notes ?? '',
+      created_at: row.created_at,
+    }));
+  }
+);
