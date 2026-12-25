@@ -8,7 +8,8 @@
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: 16px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -195,6 +196,10 @@
 }
 
 @media (min-width: 640px) {
+  .sectionCard {
+    padding: 20px;
+  }
+
   .kpiGrid {
     grid-template-columns: repeat(2, 1fr);
   }

@@ -96,8 +96,9 @@ export function MercadoClient({
   // Painel recolhível de frequentes
   const [frequentOpen, setFrequentOpen] = useState(false);
 
-  // Scanner de preço por câmera
+  // Scanner de preço por câmera (para item existente ou para o campo de adição rápida)
   const [scannerTarget, setScannerTarget] = useState<ShoppingItem | null>(null);
+  const [quickScannerOpen, setQuickScannerOpen] = useState(false);
 
   // Modal Finalizar Compra
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -470,7 +471,7 @@ export function MercadoClient({
                     key={s.normalizedName}
                     type="button"
                     className={styles.autocompleteItem}
-                    onMouseDown={(e) => {
+                    onPointerDown={(e) => {
                       e.preventDefault();
                       handleSelectSuggestion(s);
                     }}
@@ -540,6 +541,15 @@ export function MercadoClient({
               value={quickPrice}
               onChange={(e) => setQuickPrice(e.target.value)}
             />
+            <button
+              type="button"
+              className={styles.scanItemBtn}
+              onClick={() => setQuickScannerOpen(true)}
+              title="Ler preço da etiqueta com a câmera"
+            >
+              <Camera size={15} />
+              <span>Ler preço</span>
+            </button>
           </div>
         </div>
       </form>
@@ -687,12 +697,13 @@ export function MercadoClient({
 
                                 <button
                                   type="button"
-                                  className="btn btn-ghost btn-icon"
+                                  className={styles.scanItemBtn}
                                   title="Escanear preço com a câmera"
                                   aria-label={`Escanear preço de ${item.name}`}
                                   onClick={() => setScannerTarget(item)}
                                 >
-                                  <Camera size={16} />
+                                  <Camera size={15} />
+                                  <span>Ler</span>
                                 </button>
                               </div>
                             </div>
@@ -818,12 +829,20 @@ export function MercadoClient({
         </aside>
       </div>
 
-      {/* Modal Leitor de Preço por Câmera */}
+      {/* Modal Leitor de Preço por Câmera (Item da Lista ou Adição Rápida) */}
       <PriceScannerModal
-        open={Boolean(scannerTarget)}
-        itemName={scannerTarget?.name ?? ''}
-        onClose={() => setScannerTarget(null)}
+        open={Boolean(scannerTarget) || quickScannerOpen}
+        itemName={scannerTarget?.name ?? (quickName.trim() || 'Novo item')}
+        onClose={() => {
+          setScannerTarget(null);
+          setQuickScannerOpen(false);
+        }}
         onSelectPrice={(price) => {
+          if (quickScannerOpen) {
+            setQuickPrice(price.toFixed(2).replace('.', ','));
+            setQuickScannerOpen(false);
+            return;
+          }
           if (!scannerTarget) return;
           setPriceDrafts((prev) => {
             const next = { ...prev };

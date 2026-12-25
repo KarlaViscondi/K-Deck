@@ -79,6 +79,8 @@
 
 /* Adição rápida */
 .quickAddCard {
+  position: relative;
+  z-index: 25;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -472,14 +474,17 @@
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 719px) {
   .stickyBar {
-    top: 4px;
+    position: static;
     padding: 12px;
   }
 
   .stickyStats {
-    gap: 8px;
+    min-width: 0;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 
   .statValue {
@@ -526,9 +531,33 @@
   .itemRight {
     width: 100%;
     justify-content: flex-end;
-    padding-top: 4px;
+    padding-top: 6px;
     border-top: 1px dashed var(--border-subtle);
   }
+
+  .frequentItemRow {
+    flex-wrap: wrap;
+  }
+}
+
+.scanItemBtn {
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.scanItemBtn:hover {
+  background: rgba(139, 92, 246, 0.24);
 }
 
 /* Autocomplete */

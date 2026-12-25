@@ -302,16 +302,6 @@ export function AppShell({
       <div className={styles.mainColumn}>
         <header className={styles.header}>
           <div className={styles.headerLeft}>
-            <button
-              type="button"
-              className={`btn btn-ghost btn-icon ${styles.menuToggleMobile}`}
-              onClick={() => setMobileOpen((prev) => !prev)}
-              aria-label={mobileOpen ? 'Fechar menu' : 'Abrir menu'}
-              title={mobileOpen ? 'Fechar menu' : 'Abrir menu'}
-            >
-              <Menu size={20} />
-            </button>
-
             <div className={styles.mobileBrand}>
               <KDeckLogo size={30} />
               <span className={styles.mobileBrandText}>K-Deck</span>
