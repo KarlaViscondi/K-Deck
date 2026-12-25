@@ -1,7 +1,26 @@
 import { cache } from 'react';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/utils/supabase/server';
-import { getCurrentMonthRef } from './months';
+import {
+  GUEST_COOKIE_NAME,
+  GUEST_USER_ID,
+  getDemoCardExpenses,
+  getDemoCardInvoiceStatus,
+  getDemoCardOwnerHints,
+  getDemoDebitTransactions,
+  getDemoFamilyMembers,
+  getDemoFamilyPayments,
+  getDemoHouseholdBills,
+  getDemoIncomeOverrides,
+  getDemoSavingsBoxes,
+  getDemoSavingsTransactions,
+  getDemoSettings,
+  getDemoShoppingFrequentItems,
+  getDemoShoppingItems,
+  getDemoVaExpenses,
+} from './demo-data';
+import { addMonths, getCurrentMonthRef } from './months';
 import {
   buildCardOwnerHintKey,
   normalizeImportKeyText,
@@ -31,12 +50,22 @@ export const requireAuth = cache(async () => {
   const { data, error } = await supabase.auth.getClaims();
 
   const userId = data?.claims?.sub;
-  if (error || !userId) {
-    redirect('/login');
+  if (!error && userId) {
+    const email = typeof data?.claims?.email === 'string' ? data.claims.email : '';
+    return { supabase, userId, email, isGuest: false as const };
   }
 
-  const email = typeof data?.claims?.email === 'string' ? data.claims.email : '';
-  return { supabase, userId, email };
+  const cookieStore = await cookies();
+  if (cookieStore.get(GUEST_COOKIE_NAME)?.value === '1') {
+    return {
+      supabase,
+      userId: GUEST_USER_ID,
+      email: 'visitante@kdeck.demo',
+      isGuest: true as const,
+    };
+  }
+
+  redirect('/login');
 });
 
 function normalizeSettings(row: Record<string, unknown>, userId: string): UserSettings {
@@ -64,6 +93,9 @@ export const getOrCreateUserSettings = cache(
     supabase: Awaited<ReturnType<typeof createClient>>,
     userId: string
   ): Promise<UserSettings> => {
+  if (userId === GUEST_USER_ID) {
+    return getDemoSettings(getCurrentMonthRef());
+  }
   const { data: existing } = await supabase
     .from('user_settings')
     .select('*')
@@ -102,6 +134,9 @@ export const getFamilyMembers = cache(
     supabase: Awaited<ReturnType<typeof createClient>>,
     userId: string
   ): Promise<FamilyMember[]> => {
+    if (userId === GUEST_USER_ID) {
+      return getDemoFamilyMembers();
+    }
     const { data } = await supabase
       .from('family_members')
       .select('*')
@@ -126,6 +161,9 @@ export const getHouseholdBillsForMonth = cache(
     userId: string,
     monthRef: string
   ): Promise<HouseholdBill[]> => {
+    if (userId === GUEST_USER_ID) {
+      return getDemoHouseholdBills(monthRef);
+    }
     const { data } = await supabase
       .from('household_bills')
       .select('*')
@@ -155,6 +193,9 @@ export const getCardExpensesForMonth = cache(
     userId: string,
     monthRef: string
   ): Promise<CreditCardExpense[]> => {
+    if (userId === GUEST_USER_ID) {
+      return getDemoCardExpenses(monthRef);
+    }
     const { data } = await supabase
       .from('credit_card_expenses')
       .select('*')
@@ -190,6 +231,9 @@ export const getCardInvoiceStatusForMonth = cache(
     userId: string,
     monthRef: string
   ): Promise<CreditCardInvoiceStatus> => {
+    if (userId === GUEST_USER_ID) {
+      return getDemoCardInvoiceStatus(monthRef);
+    }
     const { data } = await supabase
       .from('credit_card_invoice_status')
       .select('*')
@@ -226,6 +270,9 @@ export const getFamilyPaymentsForMonth = cache(
     userId: string,
     monthRef: string
   ): Promise<FamilyPayment[]> => {
+    if (userId === GUEST_USER_ID) {
+      return getDemoFamilyPayments(monthRef);
+    }
     const { data } = await supabase
       .from('family_payments')
       .select('*')
@@ -253,6 +300,13 @@ export const getAllVaExpensesUpTo = cache(
     userId: string,
     maxMonthRef: string
   ): Promise<VaExpense[]> => {
+    if (userId === GUEST_USER_ID) {
+      const currentMonth = getCurrentMonthRef();
+      const prevMonth = addMonths(currentMonth, -1);
+      return [...getDemoVaExpenses(prevMonth), ...getDemoVaExpenses(currentMonth)].filter(
+        (e) => e.month_ref <= maxMonthRef
+      );
+    }
     const { data } = await supabase
       .from('va_expenses')
       .select('*')
@@ -280,6 +334,9 @@ export const getSavingsBoxes = cache(
     supabase: Awaited<ReturnType<typeof createClient>>,
     userId: string
   ): Promise<SavingsBox[]> => {
+    if (userId === GUEST_USER_ID) {
+      return getDemoSavingsBoxes();
+    }
     const { data } = await supabase
       .from('savings_boxes')
       .select('*')
@@ -304,6 +361,9 @@ export const getSavingsTransactions = cache(
     supabase: Awaited<ReturnType<typeof createClient>>,
     userId: string
   ): Promise<SavingsTransaction[]> => {
+    if (userId === GUEST_USER_ID) {
+      return getDemoSavingsTransactions(getCurrentMonthRef());
+    }
     const { data } = await supabase
       .from('savings_transactions')
       .select('*')
@@ -330,6 +390,9 @@ export const getDebitTransactionsForMonth = cache(
     userId: string,
     monthRef: string
   ): Promise<DebitTransaction[]> => {
+    if (userId === GUEST_USER_ID) {
+      return getDemoDebitTransactions(monthRef);
+    }
     const { data } = await supabase
       .from('debit_transactions')
       .select('*')
@@ -357,6 +420,9 @@ export async function getShoppingItems(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string
 ): Promise<ShoppingItem[]> {
+  if (userId === GUEST_USER_ID) {
+    return getDemoShoppingItems();
+  }
   const { data } = await supabase
     .from('shopping_items')
     .select('*')
@@ -383,6 +449,9 @@ export async function getShoppingFrequentItems(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string
 ): Promise<ShoppingFrequentItem[]> {
+  if (userId === GUEST_USER_ID) {
+    return getDemoShoppingFrequentItems();
+  }
   const { data } = await supabase
     .from('shopping_frequent_items')
     .select('*')
@@ -408,6 +477,9 @@ export const getMonthlyIncomeOverrides = cache(
     supabase: Awaited<ReturnType<typeof createClient>>,
     userId: string
   ): Promise<MonthlyIncomeOverride[]> => {
+    if (userId === GUEST_USER_ID) {
+      return getDemoIncomeOverrides();
+    }
     const { data } = await supabase
       .from('monthly_income_overrides')
       .select('*')
@@ -431,6 +503,9 @@ export const getCardOwnerHints = cache(
     supabase: Awaited<ReturnType<typeof createClient>>,
     userId: string
   ): Promise<CardOwnerHint[]> => {
+    if (userId === GUEST_USER_ID) {
+      return getDemoCardOwnerHints();
+    }
     const { data } = await supabase
       .from('credit_card_expenses')
       .select('description, owner_type, family_member_id, expense_type, category, installment_total')

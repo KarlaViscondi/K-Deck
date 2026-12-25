@@ -38,7 +38,13 @@ export async function saveDebitTransactionAction(input: {
   existing_bill_id?: string;
   bill_type?: 'fixed' | 'variable';
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const householdMode: DebitHouseholdMode = input.household_mode ?? 'none';
 
@@ -144,7 +150,13 @@ export async function saveDebitTransactionAction(input: {
 }
 
 export async function deleteDebitTransactionAction(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('debit_transactions')
@@ -174,7 +186,13 @@ export interface ImportDebitItemInput {
 export async function importDebitTransactionsAction(params: {
   items: ImportDebitItemInput[];
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   if (!Array.isArray(params.items) || params.items.length === 0) {
     return { ok: false, error: 'Selecione ao menos um item para importar.' };
@@ -374,7 +392,13 @@ export async function importDebitTransactionsAction(params: {
 }
 
 export async function bulkDeleteDebitTransactionsAction(ids: string[]): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
   const cleanIds = Array.from(new Set(ids.filter(Boolean)));
   if (cleanIds.length === 0) {
     return { ok: false, error: 'Selecione ao menos uma movimentação para excluir.' };

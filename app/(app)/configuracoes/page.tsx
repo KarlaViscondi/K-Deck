@@ -14,7 +14,24 @@ export default async function ConfiguracoesPage({
 }) {
   const params = await searchParams;
   const monthRef = resolveMonthParam(params.mes);
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+
+  if (isGuest) {
+    const [settings, familyMembers, incomeOverrides] = await Promise.all([
+      getOrCreateUserSettings(supabase, userId),
+      getFamilyMembers(supabase, userId),
+      getMonthlyIncomeOverrides(supabase, userId),
+    ]);
+    return (
+      <ConfiguracoesClient
+        monthRef={monthRef}
+        settings={settings}
+        familyMembers={familyMembers}
+        incomeOverrides={incomeOverrides}
+        hasSampleData={false}
+      />
+    );
+  }
 
   const [settings, familyMembers, incomeOverrides, sampleBills, sampleCard, sampleVa] =
     await Promise.all([

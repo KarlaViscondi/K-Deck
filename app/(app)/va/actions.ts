@@ -25,7 +25,13 @@ export async function saveVaExpenseAction(input: {
   amount: string | number;
   notes: string;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const merchant = input.merchant.trim();
   const category = input.category.trim();
@@ -85,7 +91,13 @@ export async function saveVaExpenseAction(input: {
 }
 
 export async function deleteVaExpenseAction(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('va_expenses')
@@ -102,7 +114,13 @@ export async function deleteVaExpenseAction(id: string): Promise<ActionResult> {
 }
 
 export async function bulkDeleteVaExpensesAction(ids: string[]): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
   const cleanIds = Array.from(new Set(ids.filter(Boolean)));
   if (cleanIds.length === 0) {
     return { ok: false, error: 'Selecione ao menos um gasto para excluir.' };

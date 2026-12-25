@@ -1,5 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import { type NextRequest, NextResponse } from 'next/server';
+import { GUEST_COOKIE_NAME } from '@/lib/demo-data';
 import { createClient } from '@/utils/supabase/server';
 
 export async function POST(request: NextRequest) {
@@ -11,7 +12,9 @@ export async function POST(request: NextRequest) {
   }
 
   revalidatePath('/', 'layout');
-  return NextResponse.redirect(new URL('/login', request.url), {
+  const response = NextResponse.redirect(new URL('/login', request.url), {
     status: 302,
   });
+  response.cookies.delete(GUEST_COOKIE_NAME);
+  return response;
 }

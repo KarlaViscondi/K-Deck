@@ -23,7 +23,13 @@ export async function addFamilyPaymentAction(input: {
   amount: string | number;
   notes: string;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const amount = parseMoneyInput(input.amount);
 
@@ -93,7 +99,13 @@ export async function addFamilyPaymentAction(input: {
 }
 
 export async function deleteFamilyPaymentAction(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('family_payments')

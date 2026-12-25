@@ -1,7 +1,9 @@
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { getOrCreateUserSettings, requireAuth } from '@/lib/data';
+import { getDemoShoppingFrequentItems } from '@/lib/demo-data';
 import { parseMoneyInput, roundMoney } from '@/lib/formatters';
 import { suggestInvoiceMonth } from '@/lib/statement-import';
 import {
@@ -54,7 +56,7 @@ export async function addShoppingItemAction(input: {
   unit_price?: string | number;
   notes?: string;
 }): Promise<ShoppingActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
   const name = input.name.trim();
   if (!name) {
     return { ok: false, error: 'Informe o nome do item.' };
@@ -64,6 +66,27 @@ export async function addShoppingItemAction(input: {
   const unitPrice = Math.max(0, parseMoneyInput(input.unit_price ?? 0));
   const section = sanitizeSection(input.section, name);
   const unit = sanitizeUnit(input.unit);
+
+  if (isGuest) {
+    const now = new Date().toISOString();
+    return {
+      ok: true,
+      message: 'Modo visitante: item adicionado apenas visualmente.',
+      item: {
+        id: randomUUID(),
+        user_id: userId,
+        name,
+        section,
+        quantity,
+        unit,
+        unit_price: unitPrice,
+        is_checked: false,
+        notes: input.notes?.trim() || '',
+        created_at: now,
+        updated_at: now,
+      },
+    };
+  }
 
   const { data, error } = await supabase
     .from('shopping_items')
@@ -108,7 +131,13 @@ export async function toggleShoppingItemAction(input: {
   id: string;
   is_checked: boolean;
 }): Promise<ShoppingActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('shopping_items')
@@ -133,7 +162,13 @@ export async function updateShoppingItemAction(input: {
   unit_price?: string | number;
   notes?: string;
 }): Promise<ShoppingActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const patch: Record<string, unknown> = {};
   if (input.name !== undefined) {
@@ -184,7 +219,13 @@ export async function updateShoppingItemAction(input: {
 }
 
 export async function deleteShoppingItemAction(id: string): Promise<ShoppingActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('shopping_items')
@@ -201,7 +242,30 @@ export async function deleteShoppingItemAction(id: string): Promise<ShoppingActi
 }
 
 export async function addFromFrequentAction(frequentId: string): Promise<ShoppingActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    const freq = getDemoShoppingFrequentItems().find((f) => f.id === frequentId);
+    const now = new Date().toISOString();
+    return {
+      ok: true,
+      message: 'Modo visitante: item adicionado apenas visualmente.',
+      item: freq
+        ? {
+            id: randomUUID(),
+            user_id: userId,
+            name: freq.name,
+            section: freq.section,
+            quantity: 1,
+            unit: freq.default_unit,
+            unit_price: freq.last_price,
+            is_checked: false,
+            notes: '',
+            created_at: now,
+            updated_at: now,
+          }
+        : undefined,
+    };
+  }
 
   const { data: freq, error: freqErr } = await supabase
     .from('shopping_frequent_items')
@@ -259,7 +323,13 @@ export async function saveFrequentItemAction(input: {
   default_unit?: string;
   last_price?: string | number;
 }): Promise<ShoppingActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
   const name = input.name.trim();
   const normalizedName = normalizeShoppingName(name);
   if (!name || !normalizedName) {
@@ -291,7 +361,13 @@ export async function saveFrequentItemAction(input: {
 }
 
 export async function deleteFrequentItemAction(id: string): Promise<ShoppingActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('shopping_frequent_items')
@@ -308,7 +384,13 @@ export async function deleteFrequentItemAction(id: string): Promise<ShoppingActi
 }
 
 export async function seedShoppingCatalogAction(): Promise<ShoppingActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const rows = DEFAULT_SHOPPING_CATALOG.map((item) => ({
     user_id: userId,
@@ -341,7 +423,13 @@ export async function finalizeShoppingPurchaseAction(input: {
   payment_target: ShoppingPaymentTarget;
   total_amount?: string | number;
 }): Promise<ShoppingActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.purchase_date)) {
     return { ok: false, error: 'Data da compra inválida.' };

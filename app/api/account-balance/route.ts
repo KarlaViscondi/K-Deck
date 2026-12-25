@@ -14,10 +14,14 @@ import { resolveMonthParam } from '@/lib/months';
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
+  let userId = data?.claims?.sub;
 
   if (error || !userId) {
-    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+    if (request.cookies.get('kdeck_guest')?.value === '1') {
+      userId = 'guest-demo-user';
+    } else {
+      return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+    }
   }
 
   const monthRef = resolveMonthParam(request.nextUrl.searchParams.get('mes') ?? undefined);

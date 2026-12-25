@@ -17,7 +17,7 @@ export default async function ProtectedAppLayout({
 }: {
   children: ReactNode;
 }) {
-  const { supabase, userId, email } = await requireAuth();
+  const { supabase, userId, email, isGuest } = await requireAuth();
   const currentMonth = getCurrentMonthRef();
 
   const [settings, bills, cardExpenses, debitTransactions, incomeOverrides] = await Promise.all([
@@ -47,6 +47,7 @@ export default async function ProtectedAppLayout({
   return (
     <AppShell
       userEmail={email}
+      isGuest={isGuest}
       initialHideSavings={settings.hide_savings_values}
       initialAccountBalance={initialAccountBalance}
     >

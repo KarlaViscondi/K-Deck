@@ -27,7 +27,13 @@ export async function saveHouseholdBillAction(input: {
   amount: string | number;
   status: BillStatus;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const description = input.description.trim();
   const category = input.category.trim();
@@ -87,7 +93,13 @@ export async function toggleBillStatusAction(
   id: string,
   nextStatus: BillStatus
 ): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('household_bills')
@@ -104,7 +116,13 @@ export async function toggleBillStatusAction(
 }
 
 export async function deleteHouseholdBillAction(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('household_bills')
@@ -127,7 +145,13 @@ export async function duplicatePreviousFixedBillsAction(
     return { ok: false, error: 'Mês de destino inválido.' };
   }
 
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
   const prevMonth = addMonths(targetMonth, -1);
 
   const [{ data: prevFixed, error: prevErr }, { data: existingCurrent, error: curErr }] =
@@ -202,7 +226,13 @@ export async function duplicatePreviousFixedBillsAction(
 }
 
 export async function bulkDeleteHouseholdBillsAction(ids: string[]): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
   const cleanIds = Array.from(new Set(ids.filter(Boolean)));
   if (cleanIds.length === 0) {
     return { ok: false, error: 'Selecione ao menos uma conta para excluir.' };
@@ -226,7 +256,13 @@ export async function bulkDeleteHouseholdBillsAction(ids: string[]): Promise<Act
 }
 
 export async function bulkMarkHouseholdBillsPaidAction(ids: string[]): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
   const cleanIds = Array.from(new Set(ids.filter(Boolean)));
   if (cleanIds.length === 0) {
     return { ok: false, error: 'Selecione ao menos uma conta para marcar como paga.' };

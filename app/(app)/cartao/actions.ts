@@ -55,7 +55,13 @@ export async function saveCardExpenseAction(input: {
   installment_total: number;
   amount: string | number;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const description = input.description.trim();
   const category = input.category.trim();
@@ -207,7 +213,13 @@ export async function deleteCardExpenseAction(params: {
   installment_group_id: string | null;
   mode: 'single' | 'group';
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   if (params.mode === 'group' && params.installment_group_id) {
     const { data: groupRows } = await supabase
@@ -290,7 +302,13 @@ export async function importCardExpensesAction(params: {
   invoice_month: string;
   items: ImportCardItemInput[];
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   if (!isValidMonthRef(params.invoice_month)) {
     return { ok: false, error: 'Mês da fatura inválido.' };
@@ -455,7 +473,13 @@ export async function saveSplitCardExpenseAction(input: {
   total_amount: string | number;
   shares: SplitShareInput[];
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const description = input.description.trim();
   const category = input.category.trim();
@@ -562,7 +586,13 @@ export async function splitExistingCardExpenseAction(input: {
   invoice_month?: string;
   total_amount?: string | number;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { data: original, error: fetchErr } = await supabase
     .from('credit_card_expenses')
@@ -672,7 +702,13 @@ export async function toggleMyCardInvoicePaidAction(input: {
   paid: boolean;
   paid_date?: string | null;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   if (!isValidMonthRef(input.invoice_month)) {
     return { ok: false, error: 'Mês da fatura inválido.' };
@@ -737,7 +773,13 @@ export async function toggleCardInvoiceClosedAction(input: {
   invoice_month: string;
   closed: boolean;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   if (!isValidMonthRef(input.invoice_month)) {
     return { ok: false, error: 'Mês da fatura inválido.' };
@@ -767,7 +809,13 @@ export async function toggleCardInvoiceClosedAction(input: {
 }
 
 export async function bulkDeleteCardExpensesAction(ids: string[]): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
   const cleanIds = Array.from(new Set(ids.filter(Boolean)));
   if (cleanIds.length === 0) {
     return { ok: false, error: 'Selecione ao menos um lançamento para excluir.' };
@@ -850,7 +898,13 @@ export async function toggleSingleCardExpensePaidAction(input: {
   paid: boolean;
   paid_date?: string | null;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { data: existing, error: fetchErr } = await supabase
     .from('credit_card_expenses')
@@ -905,7 +959,13 @@ export async function bulkMarkCardExpensesPaidAction(input: {
   ids: string[];
   paid_date?: string | null;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
   const cleanIds = Array.from(new Set(input.ids.filter(Boolean)));
   if (cleanIds.length === 0) {
     return { ok: false, error: 'Selecione ao menos um lançamento seu para marcar como pago.' };

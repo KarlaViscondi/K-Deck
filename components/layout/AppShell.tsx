@@ -207,11 +207,13 @@ function SidebarSettingsLink({
 
 export function AppShell({
   userEmail,
+  isGuest = false,
   initialHideSavings = false,
   initialAccountBalance = 0,
   children,
 }: {
   userEmail: string;
+  isGuest?: boolean;
   initialHideSavings?: boolean;
   initialAccountBalance?: number;
   children: ReactNode;
@@ -346,7 +348,22 @@ export function AppShell({
           </form>
         </header>
 
-        <main className={styles.content}>{children}</main>
+        <main className={styles.content}>
+          {isGuest && (
+            <div className={styles.guestBanner}>
+              <span>
+                <strong>Modo Visitante:</strong> dados fictícios para demonstração. Alterações
+                feitas aqui não são salvas no banco.
+              </span>
+              <form action="/auth/signout" method="post">
+                <button type="submit" className="btn btn-sm">
+                  Sair / Fazer login
+                </button>
+              </form>
+            </div>
+          )}
+          {children}
+        </main>
       </div>
 
       {/* Navegação Inferior Mobile */}

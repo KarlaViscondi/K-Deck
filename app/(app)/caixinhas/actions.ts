@@ -26,7 +26,13 @@ function revalidateSavingsRoutes() {
 }
 
 export async function setHideSavingsValuesAction(hidden: boolean): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('user_settings')
@@ -42,7 +48,13 @@ export async function setHideSavingsValuesAction(hidden: boolean): Promise<Actio
 }
 
 export async function saveCdiRateAction(rateInput: string | number): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
   const rate = parseMoneyInput(rateInput);
 
   if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
@@ -67,7 +79,13 @@ export async function saveCdiRateAction(rateInput: string | number): Promise<Act
 }
 
 export async function fetchLatestBcbCdiAction(): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   try {
     // Série SGS 4389 do Banco Central do Brasil: Taxa CDI anualizada (% a.a.)
@@ -128,7 +146,13 @@ export async function saveSavingsBoxAction(input: {
   initial_deposit?: string | number;
   initial_date?: string;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const name = input.name.trim();
   const institution = input.institution.trim();
@@ -222,7 +246,13 @@ export async function saveSavingsBoxAction(input: {
 }
 
 export async function deleteSavingsBoxAction(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('savings_boxes')
@@ -245,7 +275,13 @@ export async function addSavingsTransactionAction(input: {
   amount: string | number;
   notes: string;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const amount = parseMoneyInput(input.amount);
   if (!input.box_id) {
@@ -314,7 +350,13 @@ export async function addSavingsTransactionAction(input: {
 }
 
 export async function deleteSavingsTransactionAction(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('savings_transactions')

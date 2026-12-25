@@ -27,7 +27,13 @@ export async function saveSettingsAction(input: {
   card_closing_day: number;
   card_due_day: number;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const salary = parseMoneyInput(input.monthly_salary);
   const vaCredit = parseMoneyInput(input.monthly_va_credit);
@@ -83,7 +89,13 @@ export async function saveFamilyMemberAction(input: {
   name: string;
   color: string;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const name = input.name.trim();
   const color = input.color.trim();
@@ -136,7 +148,13 @@ export async function toggleFamilyMemberActiveAction(
   id: string,
   nextActive: boolean
 ): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('family_members')
@@ -158,7 +176,13 @@ export async function toggleFamilyMemberActiveAction(
 }
 
 export async function deleteFamilyMemberAction(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('family_members')
@@ -182,7 +206,13 @@ export async function deleteFamilyMemberAction(id: string): Promise<ActionResult
 }
 
 export async function loadSampleDataAction(monthRef: string): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   // Evita carregar dados de exemplo duplicados
   const { count: existingSample } = await supabase
@@ -543,7 +573,13 @@ export async function loadSampleDataAction(monthRef: string): Promise<ActionResu
 }
 
 export async function clearSampleDataAction(): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   // Ordem segura respeitando ON DELETE RESTRICT em family_members
   const r1 = await supabase
@@ -594,7 +630,13 @@ export async function saveIncomeOverrideAction(input: {
   monthly_va_credit?: string | number | null;
   notes?: string;
 }): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   if (!isValidMonthRef(input.effective_month)) {
     return { ok: false, error: 'Informe um mês de início válido (YYYY-MM).' };
@@ -646,7 +688,13 @@ export async function saveIncomeOverrideAction(input: {
 }
 
 export async function deleteIncomeOverrideAction(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await requireAuth();
+  const { supabase, userId, isGuest } = await requireAuth();
+  if (isGuest) {
+    return {
+      ok: true,
+      message: 'Modo visitante: ação simulada apenas visualmente (nada foi salvo no banco).',
+    };
+  }
 
   const { error } = await supabase
     .from('monthly_income_overrides')

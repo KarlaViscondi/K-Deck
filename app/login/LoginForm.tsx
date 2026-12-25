@@ -269,6 +269,12 @@ export default function LoginForm({ initialError }: { initialError?: string }) {
           </form>
         )}
 
+        <form action="/auth/guest" method="post" style={{ marginTop: 4 }}>
+          <button type="submit" className={`btn ${styles.submitBtn}`}>
+            Explorar como visitante (Modo Demo)
+          </button>
+        </form>
+
         <p className={styles.footnote}>
           Seus dados ficam isolados na sua conta com segurança Row Level Security (RLS) no Supabase.
         </p>

@@ -32,11 +32,12 @@ export async function updateSession(request: NextRequest) {
   // Não executar código entre createServerClient e getClaims()
   const { data } = await supabase.auth.getClaims();
   const isAuthenticated = Boolean(data?.claims?.sub);
+  const isGuest = request.cookies.get('kdeck_guest')?.value === '1';
 
   const { pathname } = request.nextUrl;
   const isAuthRoute = pathname === '/login' || pathname.startsWith('/auth/');
 
-  if (!isAuthenticated && !isAuthRoute) {
+  if (!isAuthenticated && !isGuest && !isAuthRoute) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';
     loginUrl.search = '';
