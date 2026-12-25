@@ -1,5 +1,7 @@
 .shell {
   min-height: 100vh;
+  max-width: 100%;
+  overflow-x: clip;
   display: flex;
   background: var(--bg-canvas);
 }
@@ -87,8 +89,34 @@
 .sideNav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   flex: 1;
+  overflow-y: auto;
+}
+
+.navSection {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.navSectionSpaced {
+  margin-top: 12px;
+}
+
+.navSectionLabel {
+  padding: 0 12px 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.navSectionDivider {
+  height: 1px;
+  margin: 4px 10px 6px;
+  background: var(--border-subtle);
 }
 
 .sideLink {
@@ -229,6 +257,38 @@
   gap: 8px;
 }
 
+.headerBalanceGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+@media (max-width: 719px) {
+  .header {
+    height: auto;
+    min-height: var(--header-height);
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .headerLeft {
+    order: 1;
+  }
+
+  .mobileLogout {
+    order: 2;
+  }
+
+  .headerControls {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+}
+
 .monthPlaceholder {
   width: 180px;
   height: 40px;
@@ -252,22 +312,25 @@
   background: rgba(13, 13, 17, 0.96);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--border-subtle);
-  display: flex;
-  overflow-x: auto;
-  gap: 2px;
-  padding: 6px 6px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px 8px;
 }
 
 .bottomLink {
-  flex: 1 0 58px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 0.67rem;
+  font-size: 0.68rem;
   font-weight: 500;
   color: var(--text-secondary);
+  border: none;
+  background: transparent;
+  cursor: pointer;
   border-radius: 8px;
   transition: color 0.15s ease, background-color 0.15s ease;
 }

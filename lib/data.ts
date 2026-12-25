@@ -10,6 +10,10 @@ import type {
   HouseholdBill,
   SavingsBox,
   SavingsTransaction,
+  ShoppingFrequentItem,
+  ShoppingItem,
+  ShoppingSection,
+  ShoppingUnit,
   UserSettings,
   VaExpense,
 } from './types';
@@ -315,5 +319,55 @@ export async function getDebitTransactionsForMonth(
     amount: Number(row.amount),
     notes: row.notes ?? '',
     is_sample: Boolean(row.is_sample),
+  }));
+}
+
+export async function getShoppingItems(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string
+): Promise<ShoppingItem[]> {
+  const { data } = await supabase
+    .from('shopping_items')
+    .select('*')
+    .eq('user_id', userId)
+    .order('is_checked', { ascending: true })
+    .order('created_at', { ascending: false });
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    user_id: row.user_id,
+    name: row.name,
+    section: (row.section ?? 'Outros') as ShoppingSection,
+    quantity: Number(row.quantity ?? 1),
+    unit: (row.unit ?? 'un') as ShoppingUnit,
+    unit_price: Number(row.unit_price ?? 0),
+    is_checked: Boolean(row.is_checked),
+    notes: row.notes ?? '',
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  }));
+}
+
+export async function getShoppingFrequentItems(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string
+): Promise<ShoppingFrequentItem[]> {
+  const { data } = await supabase
+    .from('shopping_frequent_items')
+    .select('*')
+    .eq('user_id', userId)
+    .order('times_bought', { ascending: false })
+    .order('name', { ascending: true });
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    user_id: row.user_id,
+    name: row.name,
+    normalized_name: row.normalized_name ?? row.name.toLowerCase().trim(),
+    section: (row.section ?? 'Outros') as ShoppingSection,
+    default_unit: (row.default_unit ?? 'un') as ShoppingUnit,
+    last_price: Number(row.last_price ?? 0),
+    times_bought: Number(row.times_bought ?? 0),
+    created_at: row.created_at,
   }));
 }

@@ -62,3 +62,30 @@
 .todayBtn:hover {
   background: rgba(139, 92, 246, 0.24);
 }
+
+@media (max-width: 639px) {
+  .wrapper {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .navBtn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .center {
+    min-width: 86px;
+    padding: 0 4px;
+    gap: 4px;
+  }
+
+  .label {
+    font-size: 0.82rem;
+  }
+
+  .todayBtn {
+    padding: 3px 8px;
+    font-size: 0.7rem;
+  }
+}

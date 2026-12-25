@@ -188,3 +188,50 @@ export const FAMILY_COLOR_PRESETS = [
   '#fb7185',
   '#60a5fa',
 ] as const;
+
+export const SHOPPING_SECTIONS = [
+  'Hortifruti',
+  'Açougue',
+  'Laticínios',
+  'Mercearia',
+  'Padaria',
+  'Bebidas',
+  'Congelados',
+  'Limpeza',
+  'Higiene',
+  'Outros',
+] as const;
+
+export type ShoppingSection = (typeof SHOPPING_SECTIONS)[number];
+
+export const SHOPPING_UNITS = ['un', 'kg', 'L', 'pct'] as const;
+
+export type ShoppingUnit = (typeof SHOPPING_UNITS)[number];
+
+export type ShoppingPaymentTarget = 'va' | 'debit' | 'credit' | 'clear_only';
+
+export interface ShoppingItem {
+  id: string;
+  user_id: string;
+  name: string;
+  section: ShoppingSection;
+  quantity: number;
+  unit: ShoppingUnit;
+  unit_price: number;
+  is_checked: boolean;
+  notes: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ShoppingFrequentItem {
+  id: string;
+  user_id: string;
+  name: string;
+  normalized_name: string;
+  section: ShoppingSection;
+  default_unit: ShoppingUnit;
+  last_price: number;
+  times_bought: number;
+  created_at?: string;
+}

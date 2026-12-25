@@ -519,3 +519,106 @@ create policy "debit_transactions_update_own" on public.debit_transactions
 drop policy if exists "debit_transactions_delete_own" on public.debit_transactions;
 create policy "debit_transactions_delete_own" on public.debit_transactions
   for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- ============================================================================
+-- 9. Lista de Mercado (Itens Atuais e Itens Frequentes)
+-- ============================================================================
+create table if not exists public.shopping_items (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(trim(name)) > 0),
+  section text not null default 'Outros' check (
+    section in (
+      'Hortifruti',
+      'Açougue',
+      'Laticínios',
+      'Mercearia',
+      'Padaria',
+      'Bebidas',
+      'Congelados',
+      'Limpeza',
+      'Higiene',
+      'Outros'
+    )
+  ),
+  quantity numeric(10, 3) not null default 1 check (quantity > 0),
+  unit text not null default 'un' check (unit in ('un', 'kg', 'L', 'pct')),
+  unit_price numeric(12, 2) not null default 0 check (unit_price >= 0),
+  is_checked boolean not null default false,
+  notes text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_shopping_items_user_checked
+  on public.shopping_items (user_id, is_checked, section);
+
+drop trigger if exists trg_shopping_items_updated_at on public.shopping_items;
+create trigger trg_shopping_items_updated_at
+  before update on public.shopping_items
+  for each row execute function public.set_updated_at();
+
+revoke all on table public.shopping_items from anon;
+grant select, insert, update, delete on table public.shopping_items to authenticated;
+
+alter table public.shopping_items enable row level security;
+
+drop policy if exists "shopping_items_select_own" on public.shopping_items;
+create policy "shopping_items_select_own" on public.shopping_items
+  for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "shopping_items_insert_own" on public.shopping_items;
+create policy "shopping_items_insert_own" on public.shopping_items
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists "shopping_items_update_own" on public.shopping_items;
+create policy "shopping_items_update_own" on public.shopping_items
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+drop policy if exists "shopping_items_delete_own" on public.shopping_items;
+create policy "shopping_items_delete_own" on public.shopping_items
+  for delete to authenticated using ((select auth.uid()) = user_id);
+
+create table if not exists public.shopping_frequent_items (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(trim(name)) > 0),
+  normalized_name text not null check (char_length(trim(normalized_name)) > 0),
+  section text not null default 'Outros' check (
+    section in (
+      'Hortifruti',
+      'Açougue',
+      'Laticínios',
+      'Mercearia',
+      'Padaria',
+      'Bebidas',
+      'Congelados',
+      'Limpeza',
+      'Higiene',
+      'Outros'
+    )
+  ),
+  default_unit text not null default 'un' check (default_unit in ('un', 'kg', 'L', 'pct')),
+  last_price numeric(12, 2) not null default 0 check (last_price >= 0),
+  times_bought integer not null default 0 check (times_bought >= 0),
+  created_at timestamptz not null default now(),
+  constraint uq_shopping_frequent_items_user_norm_name unique (user_id, normalized_name)
+);
+
+create index if not exists idx_shopping_frequent_items_user_name
+  on public.shopping_frequent_items (user_id, times_bought desc, name);
+
+revoke all on table public.shopping_frequent_items from anon;
+grant select, insert, update, delete on table public.shopping_frequent_items to authenticated;
+
+alter table public.shopping_frequent_items enable row level security;
+
+drop policy if exists "shopping_frequent_items_select_own" on public.shopping_frequent_items;
+create policy "shopping_frequent_items_select_own" on public.shopping_frequent_items
+  for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "shopping_frequent_items_insert_own" on public.shopping_frequent_items;
+create policy "shopping_frequent_items_insert_own" on public.shopping_frequent_items
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists "shopping_frequent_items_update_own" on public.shopping_frequent_items;
+create policy "shopping_frequent_items_update_own" on public.shopping_frequent_items
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+drop policy if exists "shopping_frequent_items_delete_own" on public.shopping_frequent_items;
+create policy "shopping_frequent_items_delete_own" on public.shopping_frequent_items
+  for delete to authenticated using ((select auth.uid()) = user_id);

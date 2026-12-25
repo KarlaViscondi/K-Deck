@@ -1,0 +1,511 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Barra fixa de resumo no topo */
+.stickyBar {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: rgba(19, 19, 24, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.stickyStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.statItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.statLabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.statValue {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.statValueAccent {
+  color: var(--accent-text);
+}
+
+.statValuePositive {
+  color: var(--status-positive);
+}
+
+.statValueWarning {
+  color: var(--status-warning);
+}
+
+.statValueDanger {
+  color: var(--status-danger);
+}
+
+.statSub {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.stickyActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Adição rápida */
+.quickAddCard {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quickAddRow {
+  display: grid;
+  grid-template-columns: 1fr 165px 96px auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.quickAddMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.frequentHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+/* Layout principal (Desktop 2 colunas / Mobile 1 coluna) */
+.mainGrid {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 18px;
+  align-items: start;
+}
+
+.listColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Painel recolhível de Itens Frequentes */
+.frequentPanel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.frequentHeader {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px;
+  background: transparent;
+  border: 0;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.frequentHeader:hover {
+  background: var(--bg-surface-elevated);
+}
+
+.frequentHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.frequentBody {
+  border-top: 1px solid var(--border-subtle);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.frequentItemRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  border: 1px solid transparent;
+}
+
+.frequentItemInList {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+}
+
+.frequentItemInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.frequentItemName {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.frequentItemMeta {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.frequentItemActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* Seções do Mercado */
+.sectionCard {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 16px;
+  background: var(--bg-surface-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.sectionCount {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.sectionSubtotal {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.itemList {
+  display: flex;
+  flex-direction: column;
+}
+
+.itemRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background-color 0.12s ease, opacity 0.15s ease;
+}
+
+.itemRow:last-child {
+  border-bottom: 0;
+}
+
+.itemRowChecked {
+  opacity: 0.62;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.itemLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+/* Checkbox grande mobile-first para usar com o polegar */
+.checkButton {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 2px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.checkButton:hover {
+  border-color: var(--accent-primary);
+}
+
+.checkButtonActive {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.itemMain {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.itemName {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.itemNameChecked {
+  text-decoration: line-through;
+  color: var(--text-secondary);
+}
+
+.itemInlineRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.inlineInput {
+  height: 30px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+}
+
+.inlineQty {
+  width: 64px;
+}
+
+.inlineUnit {
+  width: 66px;
+}
+
+.inlinePrice {
+  width: 88px;
+}
+
+.itemRight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.itemLineTotal {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  min-width: 72px;
+  text-align: right;
+}
+
+.emptyState {
+  background: var(--bg-surface);
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Modal Finalizar Compra */
+.modalForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.targetGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.targetOption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.targetOption:hover {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.targetOptionActive {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.targetOptionTitle {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.targetOptionSub {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.twoCols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.modalFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+@media (max-width: 960px) {
+  .mainGrid {
+    grid-template-columns: 1fr;
+  }
+
+  /* No mobile, coloca frequentes logo abaixo da adição rápida (antes das seções ou recolhido) */
+  .frequentColumn {
+    order: -1;
+  }
+}
+
+@media (max-width: 680px) {
+  .stickyBar {
+    top: 4px;
+    padding: 12px;
+  }
+
+  .stickyStats {
+    gap: 8px;
+  }
+
+  .statValue {
+    font-size: 0.96rem;
+  }
+
+  .stickyActions {
+    width: 100%;
+  }
+
+  .stickyActions button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .quickAddRow {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .quickAddName {
+    grid-column: 1 / -1;
+  }
+
+  .quickAddSubmit {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .targetGrid,
+  .twoCols {
+    grid-template-columns: 1fr;
+  }
+}

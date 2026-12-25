@@ -18,6 +18,11 @@ import {
   buildDebitImportFingerprint,
   filterNewImportItems,
 } from '../statement-import';
+import {
+  calculateShoppingTotals,
+  detectShoppingSection,
+  normalizeShoppingName,
+} from '../shopping';
 import type {
   CreditCardExpense,
   FamilyMember,
@@ -604,4 +609,43 @@ test('14. Nova compra própria não desfaz pagamento de compras já pagas na fat
   assert.equal(cashflow.myPartPaid, false);
   assert.equal(cashflow.paidDate, '2026-12-04');
   assert.equal(cashflow.overallStatusLabel, 'Parcial · Novas compras a pagar');
+});
+
+test('15. Lista de mercado auto-categoriza seções sem acento e calcula totais do carrinho', () => {
+  assert.equal(normalizeShoppingName('  Pão  Francês '), 'pao frances');
+  assert.equal(detectShoppingSection('Maçã Fuji'), 'Hortifruti');
+  assert.equal(detectShoppingSection('Peito de Frango'), 'Açougue');
+  assert.equal(detectShoppingSection('Detergente Ypê'), 'Limpeza');
+  assert.equal(detectShoppingSection('Pão de Forma'), 'Padaria');
+  assert.equal(detectShoppingSection('Produto Misterioso XYZ'), 'Outros');
+
+  const totals = calculateShoppingTotals([
+    {
+      id: '1',
+      user_id: 'u1',
+      name: 'Arroz',
+      section: 'Mercearia',
+      quantity: 2,
+      unit: 'pct',
+      unit_price: 25.5,
+      is_checked: true,
+      notes: '',
+    },
+    {
+      id: '2',
+      user_id: 'u1',
+      name: 'Detergente',
+      section: 'Limpeza',
+      quantity: 3,
+      unit: 'un',
+      unit_price: 2.5,
+      is_checked: false,
+      notes: '',
+    },
+  ]);
+
+  assert.equal(totals.totalItems, 2);
+  assert.equal(totals.checkedCount, 1);
+  assert.equal(totals.cartTotal, 51);
+  assert.equal(totals.listTotal, 58.5);
 });

@@ -11,6 +11,7 @@ import {
   Users,
   Utensils,
   PiggyBank,
+  ShoppingCart,
   Settings,
   LogOut,
   Menu,
@@ -22,25 +23,63 @@ import { CaixinhasPrivacyBoot, PrivacyToggle } from '@/components/ui/PrivacyTogg
 import { KDeckLogo } from '@/components/ui/KDeckLogo';
 import styles from './AppShell.module.css';
 
-const NAV_ITEMS = [
+type NavItem = {
+  href: string;
+  label: string;
+  shortLabel: string;
+  icon: typeof LayoutDashboard;
+};
+
+const NAV_SECTIONS: readonly { title: string; items: readonly NavItem[] }[] = [
+  {
+    title: 'Visão Geral',
+    items: [
+      { href: '/', label: 'Dashboard', shortLabel: 'Início', icon: LayoutDashboard },
+    ],
+  },
+  {
+    title: 'Financeiro',
+    items: [
+      { href: '/contas', label: 'Contas da Casa', shortLabel: 'Contas', icon: Home },
+      { href: '/cartao', label: 'Cartão de Crédito', shortLabel: 'Cartão', icon: CreditCard },
+      { href: '/debito', label: 'Conta / Débito', shortLabel: 'Débito', icon: Landmark },
+      { href: '/familia', label: 'Acerto Família', shortLabel: 'Família', icon: Users },
+      { href: '/va', label: 'Vale Alimentação', shortLabel: 'VA', icon: Utensils },
+      { href: '/caixinhas', label: 'Caixinhas CDI', shortLabel: 'Caixinha', icon: PiggyBank },
+    ],
+  },
+  {
+    title: 'Casa & Rotina',
+    items: [
+      { href: '/mercado', label: 'Lista de Mercado', shortLabel: 'Mercado', icon: ShoppingCart },
+    ],
+  },
+];
+
+const SETTINGS_ITEM: NavItem = {
+  href: '/configuracoes',
+  label: 'Configurações',
+  shortLabel: 'Config',
+  icon: Settings,
+};
+
+const MOBILE_BOTTOM_ITEMS: readonly NavItem[] = [
   { href: '/', label: 'Dashboard', shortLabel: 'Início', icon: LayoutDashboard },
-  { href: '/contas', label: 'Contas da Casa', shortLabel: 'Contas', icon: Home },
   { href: '/cartao', label: 'Cartão de Crédito', shortLabel: 'Cartão', icon: CreditCard },
-  { href: '/debito', label: 'Conta / Débito', shortLabel: 'Débito', icon: Landmark },
-  { href: '/familia', label: 'Acerto Família', shortLabel: 'Família', icon: Users },
   { href: '/va', label: 'Vale Alimentação', shortLabel: 'VA', icon: Utensils },
-  { href: '/caixinhas', label: 'Caixinhas CDI', shortLabel: 'Caixinha', icon: PiggyBank },
-  { href: '/configuracoes', label: 'Configurações', shortLabel: 'Config', icon: Settings },
-] as const;
+  { href: '/mercado', label: 'Lista de Mercado', shortLabel: 'Mercado', icon: ShoppingCart },
+];
 
 function NavLinks({
   variant,
   collapsed = false,
   onNavigate,
+  onOpenMenu,
 }: {
   variant: 'sidebar' | 'bottom';
   collapsed?: boolean;
   onNavigate?: () => void;
+  onOpenMenu?: () => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -50,44 +89,105 @@ function NavLinks({
     return mes ? `${base}?mes=${encodeURIComponent(mes)}` : base;
   }
 
-  return (
-    <>
-      {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        const isActive =
-          item.href === '/'
-            ? pathname === '/'
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  function isHrefActive(href: string) {
+    return href === '/'
+      ? pathname === '/'
+      : pathname === href || pathname.startsWith(`${href}/`);
+  }
 
-        if (variant === 'sidebar') {
+  if (variant === 'bottom') {
+    return (
+      <>
+        {MOBILE_BOTTOM_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = isHrefActive(item.href);
           return (
             <Link
               key={item.href}
               href={buildHref(item.href)}
-              onClick={onNavigate}
-              title={collapsed ? item.label : undefined}
-              className={`${styles.sideLink} ${isActive ? styles.sideLinkActive : ''} ${
-                collapsed ? styles.sideLinkCollapsed : ''
-              }`}
+              className={`${styles.bottomLink} ${isActive ? styles.bottomLinkActive : ''}`}
             >
-              <Icon size={18} />
-              {!collapsed && <span>{item.label}</span>}
+              <Icon size={19} />
+              <span>{item.shortLabel}</span>
             </Link>
           );
-        }
+        })}
+        <button
+          type="button"
+          onClick={onOpenMenu}
+          className={styles.bottomLink}
+          aria-label="Abrir menu completo"
+        >
+          <Menu size={19} />
+          <span>Mais</span>
+        </button>
+      </>
+    );
+  }
 
-        return (
-          <Link
-            key={item.href}
-            href={buildHref(item.href)}
-            className={`${styles.bottomLink} ${isActive ? styles.bottomLinkActive : ''}`}
-          >
-            <Icon size={19} />
-            <span>{item.shortLabel}</span>
-          </Link>
-        );
-      })}
+  return (
+    <>
+      {NAV_SECTIONS.map((section, idx) => (
+        <div
+          key={section.title}
+          className={`${styles.navSection} ${idx > 0 ? styles.navSectionSpaced : ''}`}
+        >
+          {!collapsed ? (
+            <span className={styles.navSectionLabel}>{section.title}</span>
+          ) : (
+            idx > 0 && <span className={styles.navSectionDivider} aria-hidden="true" />
+          )}
+          {section.items.map((item) => {
+            const Icon = item.icon;
+            const isActive = isHrefActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={buildHref(item.href)}
+                onClick={onNavigate}
+                title={collapsed ? item.label : undefined}
+                className={`${styles.sideLink} ${isActive ? styles.sideLinkActive : ''} ${
+                  collapsed ? styles.sideLinkCollapsed : ''
+                }`}
+              >
+                <Icon size={18} />
+                {!collapsed && <span>{item.label}</span>}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </>
+  );
+}
+
+function SidebarSettingsLink({
+  collapsed = false,
+  onNavigate,
+}: {
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const mes = searchParams.get('mes');
+  const href = mes ? `${SETTINGS_ITEM.href}?mes=${encodeURIComponent(mes)}` : SETTINGS_ITEM.href;
+  const isActive =
+    pathname === SETTINGS_ITEM.href || pathname.startsWith(`${SETTINGS_ITEM.href}/`);
+  const Icon = SETTINGS_ITEM.icon;
+
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      title={collapsed ? SETTINGS_ITEM.label : undefined}
+      className={`${styles.sideLink} ${isActive ? styles.sideLinkActive : ''} ${
+        collapsed ? styles.sideLinkCollapsed : ''
+      }`}
+    >
+      <Icon size={18} />
+      {!collapsed && <span>{SETTINGS_ITEM.label}</span>}
+    </Link>
   );
 }
 
@@ -169,6 +269,12 @@ export function AppShell({
         </nav>
 
         <div className={styles.sideFooter}>
+          <Suspense fallback={null}>
+            <SidebarSettingsLink
+              collapsed={desktopCollapsed}
+              onNavigate={() => setMobileOpen(false)}
+            />
+          </Suspense>
           {!desktopCollapsed && (
             <div className={styles.userBox}>
               <span className={styles.userLabel}>Conectado como</span>
@@ -213,10 +319,12 @@ export function AppShell({
           </div>
 
           <div className={styles.headerControls}>
-            <Suspense fallback={null}>
-              <HeaderAccountBalance initialBalance={initialAccountBalance} />
-            </Suspense>
-            <PrivacyToggle compact />
+            <div className={styles.headerBalanceGroup}>
+              <Suspense fallback={null}>
+                <HeaderAccountBalance initialBalance={initialAccountBalance} />
+              </Suspense>
+              <PrivacyToggle compact />
+            </div>
             <Suspense fallback={<div className={styles.monthPlaceholder} />}>
               <MonthSelector />
             </Suspense>
@@ -240,7 +348,7 @@ export function AppShell({
       {/* Navegação Inferior Mobile */}
       <nav className={styles.bottomNav} aria-label="Navegação mobile">
         <Suspense fallback={null}>
-          <NavLinks variant="bottom" />
+          <NavLinks variant="bottom" onOpenMenu={() => setMobileOpen(true)} />
         </Suspense>
       </nav>
     </div>
