@@ -430,9 +430,9 @@ export function ImportStatementModal({
           <div className="alert alert-info">
             <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 2 }} />
             <span>
-              Modo automático ativo: compras até dia <strong>{closingDay}</strong> vão para o mês da
-              compra, e após o dia <strong>{closingDay}</strong> vão para a fatura seguinte — sem
-              precisar trocar de mês antes de importar.
+              Modo automático ativo: compras antes do dia <strong>{closingDay}</strong> vão para o
+              mês da compra, e a partir do dia <strong>{closingDay}</strong> vão para a fatura
+              seguinte — sem precisar trocar de mês antes de importar.
             </span>
           </div>
         ) : (

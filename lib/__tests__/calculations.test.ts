@@ -435,10 +435,11 @@ test('9. Caixinha 100% CDI calcula rendimento composto por dia útil e meta', ()
 });
 
 test('10. Sugestão automática de mês da fatura e parser OFX de conta/débito Nubank', () => {
-  // Fechamento dia 4: compras até 04/12 ficam na fatura de 2026-12; compras após dia 4 vão para mês seguinte
-  assert.equal(suggestInvoiceMonth(['2026-11-10', '2026-12-04'], 4), '2026-12');
+  // Fechamento dia 4: compras antes do dia 4 ficam no próprio mês; do dia 4 em diante vão para o mês seguinte
+  assert.equal(suggestInvoiceMonth(['2026-11-10', '2026-12-03'], 4), '2026-12');
+  assert.equal(suggestInvoiceMonth(['2026-11-04'], 4), '2026-12');
   assert.equal(suggestInvoiceMonth(['2026-11-10', '2026-11-28'], 4), '2026-12');
-  assert.equal(suggestInvoiceMonth(['2026-12-05', '2026-12-10'], 4), '2027-01');
+  assert.equal(suggestInvoiceMonth(['2026-12-04', '2026-12-10'], 4), '2027-01');
 
   const nubankContaOfx = `
 OFXHEADER:100

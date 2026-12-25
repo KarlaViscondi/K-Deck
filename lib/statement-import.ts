@@ -377,7 +377,7 @@ export function suggestInvoiceMonth(
   const monthRef = latest.slice(0, 7);
   const day = Number(latest.slice(8, 10));
 
-  if (day > closingDay) {
+  if (day >= closingDay) {
     return addMonths(monthRef, 1);
   }
   return monthRef;
