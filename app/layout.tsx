@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
+import { PwaRegister } from '@/components/ui/PwaRegister';
 import './globals.css';
 
 const inter = Inter({
@@ -17,6 +18,10 @@ export const metadata: Metadata = {
     statusBarStyle: 'black-translucent',
     title: 'K-Deck',
   },
+  icons: {
+    icon: '/icon.svg',
+    apple: '/icon-192.png',
+  },
 };
 
 export const viewport: Viewport = {
@@ -32,7 +37,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" className={inter.variable}>
-      <body>{children}</body>
+      <body>
+        <PwaRegister />
+        {children}
+      </body>
     </html>
   );
 }
