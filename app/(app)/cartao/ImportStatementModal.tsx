@@ -12,8 +12,10 @@ import {
 } from '@/lib/formatters';
 import { formatMonthLong } from '@/lib/months';
 import {
+  findCardOwnerHint,
   parseStatementFileContent,
   suggestInvoiceMonth,
+  type CardOwnerHint,
   type ParsedStatementItem,
 } from '@/lib/statement-import';
 import { CARD_CATEGORIES, type FamilyMember } from '@/lib/types';
@@ -30,6 +32,7 @@ interface EditableImportRow extends ParsedStatementItem {
   ownerValue: string; // 'self' | family_member_id | 'split'
   splitShares: Record<string, SplitParticipantState>;
   splitManualKeys: string[];
+  autoMatchedOwner?: boolean;
 }
 
 async function readFileSmartEncoding(file: File): Promise<string> {
@@ -82,6 +85,7 @@ export function ImportStatementModal({
   monthRef,
   closingDay,
   activeMembers,
+  ownerHints = [],
   onClose,
   onSuccess,
 }: {
@@ -89,6 +93,7 @@ export function ImportStatementModal({
   monthRef: string;
   closingDay: number;
   activeMembers: FamilyMember[];
+  ownerHints?: CardOwnerHint[];
   onClose: () => void;
   onSuccess: (message: string) => void;
 }) {
@@ -136,13 +141,33 @@ export function ImportStatementModal({
       if (suggested) {
         setInvoiceMonth(suggested);
       }
+      const activeIds = new Set(activeMembers.map((m) => m.id));
       setRows(
-        parsed.items.map((item) => ({
-          ...item,
-          ownerValue: 'self',
-          splitShares: {},
-          splitManualKeys: [],
-        }))
+        parsed.items.map((item) => {
+          const hint = findCardOwnerHint(item.description, item.installment_total, ownerHints);
+          const canUseHintMember =
+            hint &&
+            hint.owner_type === 'family' &&
+            hint.family_member_id &&
+            activeIds.has(hint.family_member_id);
+
+          const matchedOwnerValue = canUseHintMember
+            ? hint.family_member_id!
+            : 'self';
+          const matchedFamily = Boolean(canUseHintMember);
+
+          return {
+            ...item,
+            category: hint?.category || item.category,
+            expense_type: matchedFamily
+              ? 'third_party'
+              : (hint?.expense_type === 'fixed_card' ? 'fixed_card' : item.expense_type),
+            ownerValue: matchedOwnerValue,
+            splitShares: {},
+            splitManualKeys: [],
+            autoMatchedOwner: matchedFamily,
+          };
+        })
       );
     } catch {
       setError('Não foi possível ler o arquivo selecionado.');
@@ -512,7 +537,10 @@ export function ImportStatementModal({
                           className={`select ${styles.compactSelect}`}
                           value={row.ownerValue}
                           onChange={(e) =>
-                            updateRow(row.tempId, { ownerValue: e.target.value })
+                            updateRow(row.tempId, {
+                              ownerValue: e.target.value,
+                              autoMatchedOwner: false,
+                            })
                           }
                         >
                           <option value="self">Eu</option>
@@ -525,6 +553,10 @@ export function ImportStatementModal({
                             <option value="split">Dividir entre pessoas...</option>
                           )}
                         </select>
+
+                        {row.autoMatchedOwner && (
+                          <Badge variant="accent">Auto (histórico)</Badge>
+                        )}
 
                         <select
                           className={`select ${styles.compactSelect}`}

@@ -2,6 +2,12 @@ import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/utils/supabase/server';
 import { getCurrentMonthRef } from './months';
+import {
+  buildCardOwnerHintKey,
+  normalizeImportKeyText,
+  stripInstallmentSuffix,
+  type CardOwnerHint,
+} from './statement-import';
 import type {
   CreditCardExpense,
   CreditCardInvoiceStatus,
@@ -395,5 +401,41 @@ export const getMonthlyIncomeOverrides = cache(
       notes: row.notes ?? '',
       created_at: row.created_at,
     }));
+  }
+);
+
+export const getCardOwnerHints = cache(
+  async (
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    userId: string
+  ): Promise<CardOwnerHint[]> => {
+    const { data } = await supabase
+      .from('credit_card_expenses')
+      .select('description, owner_type, family_member_id, expense_type, category, installment_total')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(300);
+
+    const seenKeys = new Set<string>();
+    const hints: CardOwnerHint[] = [];
+
+    for (const row of data ?? []) {
+      const baseKey = normalizeImportKeyText(stripInstallmentSuffix(row.description ?? ''));
+      if (!baseKey) continue;
+      const key = buildCardOwnerHintKey(row.description ?? '', Number(row.installment_total ?? 1));
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+
+      hints.push({
+        key,
+        baseKey,
+        owner_type: row.owner_type === 'family' ? 'family' : 'self',
+        family_member_id: row.family_member_id ?? null,
+        expense_type: row.expense_type ?? 'variable',
+        category: row.category ?? 'Outros',
+      });
+    }
+
+    return hints;
   }
 );

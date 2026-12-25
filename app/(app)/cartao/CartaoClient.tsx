@@ -37,7 +37,7 @@ import {
   splitAmountEqually,
 } from '@/lib/formatters';
 import { formatMonthLong, getTodayIsoBR } from '@/lib/months';
-import { suggestInvoiceMonth } from '@/lib/statement-import';
+import { suggestInvoiceMonth, type CardOwnerHint } from '@/lib/statement-import';
 import {
   CARD_CATEGORIES,
   type CardExpenseType,
@@ -77,6 +77,7 @@ export default function CartaoClient({
   selfColor,
   closingDay,
   dueDay,
+  ownerHints = [],
 }: {
   monthRef: string;
   expenses: CreditCardExpense[];
@@ -86,6 +87,7 @@ export default function CartaoClient({
   selfColor: string;
   closingDay: number;
   dueDay: number;
+  ownerHints?: CardOwnerHint[];
 }) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -1044,6 +1046,7 @@ export default function CartaoClient({
         monthRef={monthRef}
         closingDay={closingDay}
         activeMembers={activeMembers}
+        ownerHints={ownerHints}
         onClose={() => setImportOpen(false)}
         onSuccess={(msg) => {
           setImportOpen(false);

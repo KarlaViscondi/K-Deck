@@ -18,6 +18,9 @@ import {
   parseBankStatementFileContent,
   buildDebitImportFingerprint,
   filterNewImportItems,
+  buildCardOwnerHintKey,
+  findCardOwnerHint,
+  stripInstallmentSuffix,
 } from '../statement-import';
 import {
   calculateShoppingTotals,
@@ -717,4 +720,20 @@ test('17. Histórico de reajustes aplica novo VA e novo Salário apenas a partir
   assert.equal(dezVa.previousBalance, 100);
   assert.equal(dezVa.monthlyCredit, 800);
   assert.equal(dezVa.finalBalance, 900);
+});
+
+test('18. Reconhecimento automático de responsável associa próximas parcelas ao mesmo familiar', () => {
+  const hint = {
+    key: buildCardOwnerHintKey('Mercado Livre 2/12', 12),
+    baseKey: 'mercado livre',
+    owner_type: 'family' as const,
+    family_member_id: mae.id,
+    expense_type: 'third_party' as const,
+    category: 'Compras',
+  };
+
+  assert.equal(stripInstallmentSuffix('Mercado Livre 3/12'), 'Mercado Livre');
+  const matched = findCardOwnerHint('Mercado Livre 3/12', 12, [hint]);
+  assert.ok(matched);
+  assert.equal(matched.family_member_id, mae.id);
 });

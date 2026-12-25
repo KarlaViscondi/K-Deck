@@ -635,3 +635,40 @@ export function filterNewImportItems<T>(
 
   return { toInsert, skippedCount };
 }
+
+export interface CardOwnerHint {
+  key: string;
+  baseKey: string;
+  owner_type: 'self' | 'family';
+  family_member_id: string | null;
+  expense_type: CardExpenseType;
+  category: string;
+}
+
+export function stripInstallmentSuffix(description: string): string {
+  return description
+    .replace(/(?:\s*[-–—]?\s*(?:parcela\s*)?\d{1,2}\s*(?:\/|de)\s*\d{1,2}\s*)$/i, '')
+    .trim();
+}
+
+export function buildCardOwnerHintKey(description: string, installmentTotal: number): string {
+  const base = normalizeImportKeyText(stripInstallmentSuffix(description));
+  const total = installmentTotal > 1 ? installmentTotal : 1;
+  return `${base}|${total}`;
+}
+
+export function findCardOwnerHint(
+  description: string,
+  installmentTotal: number,
+  hints: CardOwnerHint[]
+): CardOwnerHint | null {
+  if (!description || hints.length === 0) return null;
+  const base = normalizeImportKeyText(stripInstallmentSuffix(description));
+  if (!base) return null;
+
+  const exactKey = `${base}|${installmentTotal > 1 ? installmentTotal : 1}`;
+  const exact = hints.find((h) => h.key === exactKey);
+  if (exact) return exact;
+
+  return hints.find((h) => h.baseKey === base) ?? null;
+}

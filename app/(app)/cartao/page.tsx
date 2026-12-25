@@ -5,6 +5,7 @@ import {
   getCardExpensesForMonth,
   getFamilyPaymentsForMonth,
   getCardInvoiceStatusForMonth,
+  getCardOwnerHints,
 } from '@/lib/data';
 import { calculateFamilySettlement, calculateInvoiceCashflow } from '@/lib/calculations';
 import { resolveMonthParam } from '@/lib/months';
@@ -19,13 +20,15 @@ export default async function CartaoPage({
   const monthRef = resolveMonthParam(params.mes);
   const { supabase, userId } = await requireAuth();
 
-  const [settings, familyMembers, expenses, familyPayments, invoiceStatus] = await Promise.all([
-    getOrCreateUserSettings(supabase, userId),
-    getFamilyMembers(supabase, userId),
-    getCardExpensesForMonth(supabase, userId, monthRef),
-    getFamilyPaymentsForMonth(supabase, userId, monthRef),
-    getCardInvoiceStatusForMonth(supabase, userId, monthRef),
-  ]);
+  const [settings, familyMembers, expenses, familyPayments, invoiceStatus, ownerHints] =
+    await Promise.all([
+      getOrCreateUserSettings(supabase, userId),
+      getFamilyMembers(supabase, userId),
+      getCardExpensesForMonth(supabase, userId, monthRef),
+      getFamilyPaymentsForMonth(supabase, userId, monthRef),
+      getCardInvoiceStatusForMonth(supabase, userId, monthRef),
+      getCardOwnerHints(supabase, userId),
+    ]);
 
   const invoiceCashflow = calculateInvoiceCashflow(
     expenses,
@@ -47,6 +50,7 @@ export default async function CartaoPage({
       selfColor={settings.self_color}
       closingDay={settings.card_closing_day}
       dueDay={settings.card_due_day}
+      ownerHints={ownerHints}
     />
   );
 }
