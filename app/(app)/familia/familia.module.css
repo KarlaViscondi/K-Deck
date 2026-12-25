@@ -215,6 +215,17 @@
   margin-top: 6px;
 }
 
+@media (max-width: 520px) {
+  .memberHeader {
+    flex-wrap: wrap;
+  }
+
+  .memberMetrics {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
 @media (min-width: 640px) {
   .summaryGrid {
     grid-template-columns: repeat(3, 1fr);

@@ -381,6 +381,50 @@
   }
 }
 
+@media (max-width: 639px) {
+  .paymentBar {
+    padding: 14px;
+  }
+
+  .paymentInfo {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .paymentBar > button {
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .rowMain {
+    width: 100%;
+  }
+
+  .rowRight {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border-subtle);
+  }
+
+  .amountCol {
+    align-items: flex-start;
+  }
+
+  .splitAmountInput {
+    width: 96px;
+  }
+}
+
 @media (min-width: 820px) {
   .toolbar {
     flex-direction: row;

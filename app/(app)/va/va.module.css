@@ -194,6 +194,27 @@
   margin-top: 6px;
 }
 
+@media (max-width: 639px) {
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .rowInfo {
+    width: 100%;
+  }
+
+  .rowRight {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border-subtle);
+  }
+}
+
 @media (min-width: 640px) {
   .kpiGrid {
     grid-template-columns: repeat(2, 1fr);
