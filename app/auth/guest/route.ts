@@ -2,7 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { type NextRequest, NextResponse } from 'next/server';
 import { GUEST_COOKIE_NAME } from '@/lib/demo-data';
 
-export async function POST(request: NextRequest) {
+function enterGuestMode(request: NextRequest) {
   revalidatePath('/', 'layout');
   const response = NextResponse.redirect(new URL('/', request.url), {
     status: 302,
@@ -14,4 +14,12 @@ export async function POST(request: NextRequest) {
     maxAge: 60 * 60 * 24, // 24h
   });
   return response;
+}
+
+export async function GET(request: NextRequest) {
+  return enterGuestMode(request);
+}
+
+export async function POST(request: NextRequest) {
+  return enterGuestMode(request);
 }
