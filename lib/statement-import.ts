@@ -578,7 +578,7 @@ export function buildCardImportFingerprint(params: {
 }): string {
   return [
     params.purchase_date.slice(0, 10),
-    normalizeImportKeyText(params.description),
+    normalizeImportKeyText(stripInstallmentSuffix(params.description)),
     roundMoney(params.amount).toFixed(2),
     `${params.installment_current}/${params.installment_total}`,
   ].join('|');

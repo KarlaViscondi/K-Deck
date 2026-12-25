@@ -17,6 +17,7 @@ import {
   suggestInvoiceMonth,
   parseBankStatementFileContent,
   buildDebitImportFingerprint,
+  buildCardImportFingerprint,
   filterNewImportItems,
   buildCardOwnerHintKey,
   findCardOwnerHint,
@@ -737,4 +738,22 @@ test('18. Reconhecimento automático de responsável associa próximas parcelas 
   const matched = findCardOwnerHint('Mercado Livre 3/12', 12, [hint]);
   assert.ok(matched);
   assert.equal(matched.family_member_id, mae.id);
+});
+
+test('19. Deduplicação ignora sufixo "- Parcela X/Y" ao comparar com histórico', () => {
+  const fpOld = buildCardImportFingerprint({
+    purchase_date: '2026-11-04',
+    description: 'Oticas Montanini',
+    amount: 75,
+    installment_current: 2,
+    installment_total: 10,
+  });
+  const fpNew = buildCardImportFingerprint({
+    purchase_date: '2026-11-04',
+    description: 'Oticas Montanini - Parcela 2/10',
+    amount: 75,
+    installment_current: 2,
+    installment_total: 10,
+  });
+  assert.equal(fpOld, fpNew);
 });
