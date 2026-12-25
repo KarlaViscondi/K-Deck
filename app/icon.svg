@@ -1,19 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
-    <linearGradient id="k-bar" x1="142" y1="128" x2="198" y2="384" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#b49df9" />
-      <stop offset="100%" stop-color="#8b5cf6" />
+    <linearGradient id="k-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e1338" />
+      <stop offset="55%" stop-color="#111019" />
+      <stop offset="100%" stop-color="#09090b" />
     </linearGradient>
-    <linearGradient id="k-chevron" x1="230" y1="134" x2="362" y2="378" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#8b5cf6" />
+    <radialGradient id="k-glow" cx="50%" cy="45%" r="52%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="k-bar" x1="152" y1="132" x2="206" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f5f3ff" />
+      <stop offset="100%" stop-color="#c4b5fd" />
+    </linearGradient>
+    <linearGradient id="k-chevron" x1="234" y1="136" x2="362" y2="376" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a78bfa" />
+      <stop offset="50%" stop-color="#8b5cf6" />
       <stop offset="100%" stop-color="#6d28d9" />
     </linearGradient>
   </defs>
-  <rect x="8" y="8" width="496" height="496" rx="136" fill="#1b102b" stroke="#09090b" stroke-width="16" />
-  <rect x="20" y="20" width="472" height="472" rx="124" fill="#e5e5e7" stroke="#c4b5fd" stroke-width="12" />
-  <rect x="142" y="128" width="56" height="256" rx="28" fill="url(#k-bar)" />
+  <rect x="8" y="8" width="496" height="496" rx="132" fill="url(#k-bg)" />
+  <rect x="8" y="8" width="496" height="496" rx="132" fill="url(#k-glow)" />
+  <rect
+    x="14"
+    y="14"
+    width="484"
+    height="484"
+    rx="126"
+    stroke="#a78bfa"
+    stroke-opacity="0.35"
+    stroke-width="10"
+  />
+  <rect x="152" y="132" width="54" height="248" rx="27" fill="url(#k-bar)" />
   <path
-    d="M342 134C353 134 362 143 362 154V180C362 188 358 196 352 201L284 256L352 311C358 316 362 324 362 332V358C362 369 353 378 342 378C335 378 329 375 324 371L230 256L324 141C329 137 335 134 342 134Z"
+    d="M342 138C353 138 362 147 362 158V182C362 190 358 198 352 203L286 256L352 309C358 314 362 322 362 330V354C362 365 353 374 342 374C335 374 329 371 324 367L234 256L324 145C329 141 335 138 342 138Z"
     fill="url(#k-chevron)"
   />
 </svg>

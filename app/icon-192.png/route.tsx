@@ -10,28 +10,25 @@ export function GET() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#1b102b',
-          borderRadius: 48,
-          border: '6px solid #09090b',
+          background: 'linear-gradient(135deg, #21143f 0%, #111019 55%, #09090b 100%)',
         }}
       >
         <div
           style={{
-            width: 172,
-            height: 172,
+            width: 132,
+            height: 132,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: '#e5e5e7',
-            borderRadius: 42,
-            border: '5px solid #c4b5fd',
+            borderRadius: 34,
+            background: 'radial-gradient(circle, rgba(139,92,246,0.28) 0%, rgba(139,92,246,0) 72%)',
           }}
         >
-          <svg width="112" height="112" viewBox="0 0 512 512" fill="none">
-            <rect x="142" y="128" width="56" height="256" rx="28" fill="#9d7df7" />
+          <svg width="108" height="108" viewBox="0 0 512 512" fill="none">
+            <rect x="148" y="128" width="58" height="256" rx="29" fill="#f5f3ff" />
             <path
               d="M342 134C353 134 362 143 362 154V180C362 188 358 196 352 201L284 256L352 311C358 316 362 324 362 332V358C362 369 353 378 342 378C335 378 329 375 324 371L230 256L324 141C329 137 335 134 342 134Z"
-              fill="#7c3aed"
+              fill="#8b5cf6"
             />
           </svg>
         </div>
