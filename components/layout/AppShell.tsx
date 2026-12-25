@@ -233,7 +233,7 @@ export function AppShell({
               <KDeckLogo size={38} />
               <div>
                 <div className={styles.brandTitle}>K-Deck</div>
-                <div className={styles.brandSub}>Finanças Pessoais</div>
+                <div className={styles.brandSub}>Finanças &amp; Rotina</div>
               </div>
             </div>
           )}

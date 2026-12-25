@@ -9,9 +9,14 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'K-Deck — Finanças Pessoais',
+  title: 'K-Deck — Finanças & Rotina',
   description:
-    'Controle de orçamento real, fatura compartilhada do cartão, acerto com familiares, débito, Vale Alimentação e caixinhas CDI.',
+    'Assistente pessoal modular para orçamento real, fatura compartilhada do cartão, acerto com familiares, débito, Vale Alimentação, caixinhas CDI e lista de mercado.',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'K-Deck',
+  },
 };
 
 export const viewport: Viewport = {

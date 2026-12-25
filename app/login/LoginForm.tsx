@@ -63,7 +63,7 @@ export default function LoginForm({ initialError }: { initialError?: string }) {
           <KDeckLogo size={46} />
           <div>
             <h1 className={styles.title}>K-Deck</h1>
-            <p className={styles.subtitle}>Finanças Pessoais</p>
+            <p className={styles.subtitle}>Finanças &amp; Rotina</p>
           </div>
         </div>
 
