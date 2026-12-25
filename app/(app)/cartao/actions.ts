@@ -811,3 +811,156 @@ export async function bulkDeleteCardExpensesAction(ids: string[]): Promise<Actio
     message: `${cleanIds.length} lançamento(s) excluído(s) do cartão.`,
   };
 }
+
+async function syncInvoicePaidSummary(
+  supabase: Awaited<ReturnType<typeof requireAuth>>['supabase'],
+  userId: string,
+  invoiceMonth: string,
+  fallbackDate: string | null
+) {
+  const { data: selfRows } = await supabase
+    .from('credit_card_expenses')
+    .select('is_paid, paid_date')
+    .eq('user_id', userId)
+    .eq('invoice_month', invoiceMonth)
+    .eq('owner_type', 'self');
+
+  const rows = selfRows ?? [];
+  const allPaid = rows.length > 0 && rows.every((r) => Boolean(r.is_paid));
+  const latestPaidDate =
+    rows
+      .map((r) => r.paid_date)
+      .filter((d): d is string => Boolean(d))
+      .sort()
+      .pop() ?? fallbackDate;
+
+  await supabase.from('credit_card_invoice_status').upsert(
+    {
+      user_id: userId,
+      invoice_month: invoiceMonth,
+      my_part_paid: allPaid,
+      paid_date: allPaid ? latestPaidDate : null,
+    },
+    { onConflict: 'user_id,invoice_month' }
+  );
+}
+
+export async function toggleSingleCardExpensePaidAction(input: {
+  id: string;
+  paid: boolean;
+  paid_date?: string | null;
+}): Promise<ActionResult> {
+  const { supabase, userId } = await requireAuth();
+
+  const { data: existing, error: fetchErr } = await supabase
+    .from('credit_card_expenses')
+    .select('id, invoice_month, owner_type')
+    .eq('id', input.id)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (fetchErr || !existing) {
+    return { ok: false, error: 'Lançamento não encontrado.' };
+  }
+  if (existing.owner_type !== 'self') {
+    return {
+      ok: false,
+      error: 'Compras de familiares são quitadas pela aba Acerto Família.',
+    };
+  }
+
+  const closedMonths = await getClosedInvoiceMonths(supabase, userId, [existing.invoice_month]);
+  if (closedMonths.length > 0) {
+    return {
+      ok: false,
+      error: `A fatura de ${closedMonths[0]} está fechada. Reabra para alterar.`,
+    };
+  }
+
+  const paidDate = input.paid
+    ? input.paid_date && /^\d{4}-\d{2}-\d{2}$/.test(input.paid_date)
+      ? input.paid_date
+      : new Date().toISOString().slice(0, 10)
+    : null;
+
+  const { error } = await supabase
+    .from('credit_card_expenses')
+    .update({ is_paid: input.paid, paid_date: paidDate })
+    .eq('id', input.id)
+    .eq('user_id', userId);
+
+  if (error) {
+    return { ok: false, error: `Erro ao atualizar pagamento: ${error.message}` };
+  }
+
+  await syncInvoicePaidSummary(supabase, userId, existing.invoice_month, paidDate);
+  revalidateCardRoutes();
+  return {
+    ok: true,
+    message: input.paid ? 'Compra marcada como paga.' : 'Compra reaberta (A pagar).',
+  };
+}
+
+export async function bulkMarkCardExpensesPaidAction(input: {
+  ids: string[];
+  paid_date?: string | null;
+}): Promise<ActionResult> {
+  const { supabase, userId } = await requireAuth();
+  const cleanIds = Array.from(new Set(input.ids.filter(Boolean)));
+  if (cleanIds.length === 0) {
+    return { ok: false, error: 'Selecione ao menos um lançamento seu para marcar como pago.' };
+  }
+
+  const { data: targetRows, error: fetchErr } = await supabase
+    .from('credit_card_expenses')
+    .select('id, invoice_month, owner_type')
+    .eq('user_id', userId)
+    .in('id', cleanIds);
+
+  if (fetchErr) {
+    return { ok: false, error: `Erro ao consultar lançamentos: ${fetchErr.message}` };
+  }
+
+  const selfRows = (targetRows ?? []).filter((r) => r.owner_type === 'self');
+  if (selfRows.length === 0) {
+    return {
+      ok: false,
+      error: 'Apenas lançamentos seus ("Eu") podem ser marcados como pagos aqui; familiares usam o Acerto Família.',
+    };
+  }
+
+  const affectedMonths = Array.from(new Set(selfRows.map((r) => r.invoice_month)));
+  const closedMonths = await getClosedInvoiceMonths(supabase, userId, affectedMonths);
+  if (closedMonths.length > 0) {
+    return {
+      ok: false,
+      error: `A fatura de ${closedMonths.join(', ')} está fechada. Reabra para alterar.`,
+    };
+  }
+
+  const paidDate =
+    input.paid_date && /^\d{4}-\d{2}-\d{2}$/.test(input.paid_date)
+      ? input.paid_date
+      : new Date().toISOString().slice(0, 10);
+
+  const selfIds = selfRows.map((r) => r.id);
+  const { error } = await supabase
+    .from('credit_card_expenses')
+    .update({ is_paid: true, paid_date: paidDate })
+    .eq('user_id', userId)
+    .in('id', selfIds);
+
+  if (error) {
+    return { ok: false, error: `Erro ao marcar compras como pagas: ${error.message}` };
+  }
+
+  for (const month of affectedMonths) {
+    await syncInvoicePaidSummary(supabase, userId, month, paidDate);
+  }
+
+  revalidateCardRoutes();
+  return {
+    ok: true,
+    message: `${selfIds.length} compra(s) marcada(s) como paga(s)!`,
+  };
+}

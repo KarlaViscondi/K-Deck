@@ -24,6 +24,8 @@ import {
   toggleMyCardInvoicePaidAction,
   toggleCardInvoiceClosedAction,
   bulkDeleteCardExpensesAction,
+  toggleSingleCardExpensePaidAction,
+  bulkMarkCardExpensesPaidAction,
 } from './actions';
 import type {
   FamilyMemberSettlement,
@@ -470,7 +472,48 @@ export default function CartaoClient({
     () => filtered.filter((e) => selectedIds.has(e.id)).length,
     [filtered, selectedIds]
   );
+  const visibleSelectedSelfCount = useMemo(
+    () => filtered.filter((e) => selectedIds.has(e.id) && e.owner_type === 'self').length,
+    [filtered, selectedIds]
+  );
   const allVisibleSelected = filtered.length > 0 && visibleSelectedCount === filtered.length;
+
+  function handleToggleSinglePaid(exp: CreditCardExpense) {
+    const nextPaid = !Boolean(exp.is_paid);
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await toggleSingleCardExpensePaidAction({
+        id: exp.id,
+        paid: nextPaid,
+        paid_date: getTodayIsoBR(),
+      });
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao atualizar pagamento.' });
+      } else {
+        setFeedback({ type: 'ok', text: res.message ?? 'Atualizado.' });
+      }
+    });
+  }
+
+  function handleBulkMarkPaid() {
+    const selfIds = filtered
+      .filter((e) => selectedIds.has(e.id) && e.owner_type === 'self')
+      .map((e) => e.id);
+    if (selfIds.length === 0) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await bulkMarkCardExpensesPaidAction({
+        ids: selfIds,
+        paid_date: getTodayIsoBR(),
+      });
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao marcar como pagas.' });
+      } else {
+        setSelectedIds(new Set());
+        setFeedback({ type: 'ok', text: res.message ?? 'Marcadas como pagas.' });
+      }
+    });
+  }
 
   function toggleSelectAllVisible(checked: boolean) {
     setSelectedIds((prev) => {
@@ -744,7 +787,7 @@ export default function CartaoClient({
         <div className={styles.listHeader}>
           <div className={styles.listHeaderLeft}>
             {filtered.length > 0 && !isInvoiceClosed && (
-              <label className={styles.selectAllLabel}>
+              <label className="bulk-select-all">
                 <input
                   type="checkbox"
                   checked={allVisibleSelected}
@@ -756,6 +799,17 @@ export default function CartaoClient({
             <span>{filtered.length} lançamento(s) exibido(s)</span>
           </div>
           <div className={styles.listHeaderRight}>
+            {visibleSelectedSelfCount > 0 && !isInvoiceClosed && (
+              <button
+                type="button"
+                className="btn btn-positive btn-sm"
+                onClick={handleBulkMarkPaid}
+                disabled={isPending}
+              >
+                <CheckCircle2 size={14} />
+                Marcar pagas ({visibleSelectedSelfCount})
+              </button>
+            )}
             {visibleSelectedCount > 0 && !isInvoiceClosed && (
               <button
                 type="button"
@@ -814,7 +868,7 @@ export default function CartaoClient({
                     {!isInvoiceClosed && (
                       <input
                         type="checkbox"
-                        className={styles.rowCheckbox}
+                        className="bulk-checkbox"
                         checked={selectedIds.has(exp.id)}
                         onChange={() => toggleSelectOne(exp.id)}
                         aria-label={`Selecionar ${exp.description}`}
@@ -858,6 +912,18 @@ export default function CartaoClient({
                       </Badge>
                     </div>
                     <div className={styles.rowActions}>
+                      {exp.owner_type === 'self' && (
+                        <button
+                          type="button"
+                          className={`btn btn-icon ${isSelfItemPaid ? 'btn-positive' : 'btn-ghost'}`}
+                          onClick={() => handleToggleSinglePaid(exp)}
+                          disabled={isInvoiceClosed || isPending}
+                          title={isSelfItemPaid ? 'Desmarcar como paga' : 'Confirmar que paguei esta compra'}
+                          aria-label={isSelfItemPaid ? 'Compra paga' : 'Marcar compra como paga'}
+                        >
+                          <CheckCircle2 size={16} />
+                        </button>
+                      )}
                       {activeMembers.length > 0 && (
                         <button
                           type="button"

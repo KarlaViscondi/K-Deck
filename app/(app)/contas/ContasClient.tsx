@@ -15,6 +15,7 @@ import {
   deleteHouseholdBillAction,
   duplicatePreviousFixedBillsAction,
   bulkDeleteHouseholdBillsAction,
+  bulkMarkHouseholdBillsPaidAction,
 } from './actions';
 import { formatBRL, formatDateBR } from '@/lib/formatters';
 import { clampDayToMonth, formatMonthLong } from '@/lib/months';
@@ -92,6 +93,21 @@ export default function ContasClient({
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
+    });
+  }
+
+  function handleBulkMarkPaid() {
+    const ids = filtered.filter((b) => selectedIds.has(b.id)).map((b) => b.id);
+    if (ids.length === 0) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await bulkMarkHouseholdBillsPaidAction(ids);
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao marcar como pagas.' });
+      } else {
+        setSelectedIds(new Set());
+        setFeedback({ type: 'ok', text: res.message ?? 'Contas marcadas como pagas.' });
+      }
     });
   }
 
@@ -308,15 +324,26 @@ export default function ContasClient({
               <span>{filtered.length} conta(s)</span>
             </div>
             {visibleSelectedCount > 0 && (
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                onClick={handleBulkDelete}
-                disabled={isPending}
-              >
-                <Trash2 size={14} />
-                Excluir ({visibleSelectedCount})
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-positive btn-sm"
+                  onClick={handleBulkMarkPaid}
+                  disabled={isPending}
+                >
+                  <CheckCircle2 size={14} />
+                  Marcar pagas ({visibleSelectedCount})
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={handleBulkDelete}
+                  disabled={isPending}
+                >
+                  <Trash2 size={14} />
+                  Excluir ({visibleSelectedCount})
+                </button>
+              </div>
             )}
           </div>
         )}

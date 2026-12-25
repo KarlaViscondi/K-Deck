@@ -224,3 +224,27 @@ export async function bulkDeleteHouseholdBillsAction(ids: string[]): Promise<Act
     message: `${cleanIds.length} conta(s) da casa excluída(s).`,
   };
 }
+
+export async function bulkMarkHouseholdBillsPaidAction(ids: string[]): Promise<ActionResult> {
+  const { supabase, userId } = await requireAuth();
+  const cleanIds = Array.from(new Set(ids.filter(Boolean)));
+  if (cleanIds.length === 0) {
+    return { ok: false, error: 'Selecione ao menos uma conta para marcar como paga.' };
+  }
+
+  const { error } = await supabase
+    .from('household_bills')
+    .update({ status: 'paid' })
+    .eq('user_id', userId)
+    .in('id', cleanIds);
+
+  if (error) {
+    return { ok: false, error: `Erro ao marcar contas como pagas: ${error.message}` };
+  }
+
+  revalidateFinanceRoutes();
+  return {
+    ok: true,
+    message: `${cleanIds.length} conta(s) marcada(s) como paga(s)!`,
+  };
+}
