@@ -432,6 +432,20 @@ export async function finalizeShoppingPurchaseAction(input: {
     const invoiceMonth =
       suggestInvoiceMonth([input.purchase_date], settings.card_closing_day) ?? monthRef;
 
+    const { data: closedStatus } = await supabase
+      .from('credit_card_invoice_status')
+      .select('is_closed')
+      .eq('user_id', userId)
+      .eq('invoice_month', invoiceMonth)
+      .maybeSingle();
+
+    if (closedStatus?.is_closed) {
+      return {
+        ok: false,
+        error: `A fatura de ${invoiceMonth} está fechada no Cartão de Crédito. Reabra a fatura para lançar.`,
+      };
+    }
+
     const { error: cardErr } = await supabase.from('credit_card_expenses').insert({
       user_id: userId,
       purchase_date: input.purchase_date,

@@ -196,6 +196,8 @@ export async function getCardInvoiceStatusForMonth(
       invoice_month: monthRef,
       my_part_paid: false,
       paid_date: null,
+      is_closed: false,
+      closed_at: null,
     };
   }
 
@@ -205,6 +207,8 @@ export async function getCardInvoiceStatusForMonth(
     invoice_month: data.invoice_month,
     my_part_paid: Boolean(data.my_part_paid),
     paid_date: data.paid_date ?? null,
+    is_closed: Boolean(data.is_closed),
+    closed_at: data.closed_at ?? null,
   };
 }
 

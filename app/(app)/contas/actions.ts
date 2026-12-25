@@ -200,3 +200,27 @@ export async function duplicatePreviousFixedBillsAction(
     message: `${toInsert.length} conta(s) fixa(s) duplicada(s) do mês anterior.`,
   };
 }
+
+export async function bulkDeleteHouseholdBillsAction(ids: string[]): Promise<ActionResult> {
+  const { supabase, userId } = await requireAuth();
+  const cleanIds = Array.from(new Set(ids.filter(Boolean)));
+  if (cleanIds.length === 0) {
+    return { ok: false, error: 'Selecione ao menos uma conta para excluir.' };
+  }
+
+  const { error } = await supabase
+    .from('household_bills')
+    .delete()
+    .eq('user_id', userId)
+    .in('id', cleanIds);
+
+  if (error) {
+    return { ok: false, error: `Erro ao excluir contas: ${error.message}` };
+  }
+
+  revalidateFinanceRoutes();
+  return {
+    ok: true,
+    message: `${cleanIds.length} conta(s) da casa excluída(s).`,
+  };
+}

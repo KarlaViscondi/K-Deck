@@ -51,6 +51,7 @@ export default async function CartaoPage({
       closingDay={settings.card_closing_day}
       dueDay={settings.card_due_day}
       ownerHints={ownerHints}
+      isInvoiceClosed={Boolean(invoiceStatus.is_closed)}
     />
   );
 }

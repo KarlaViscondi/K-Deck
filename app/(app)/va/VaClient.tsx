@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { Plus, Pencil, Trash2, AlertTriangle } from 'lucide-react';
-import { saveVaExpenseAction, deleteVaExpenseAction } from './actions';
+import { saveVaExpenseAction, deleteVaExpenseAction, bulkDeleteVaExpensesAction } from './actions';
 import type { VaMonthSummary } from '@/lib/calculations';
 import { formatBRL, formatDateBR, formatPercent, parseMoneyInput, roundMoney } from '@/lib/formatters';
 import {
@@ -51,6 +51,7 @@ export default function VaClient({
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const emptyForm = (): VaFormState => ({
     expense_date: getTodayIsoBR(),
@@ -204,6 +205,58 @@ export default function VaClient({
           <span className={styles.sectionMeta}>{monthExpenses.length} lançamento(s)</span>
         </div>
 
+        {monthExpenses.length > 0 && (
+          <div className="bulk-bar">
+            <div className="bulk-bar-left">
+              <label className="bulk-select-all">
+                <input
+                  type="checkbox"
+                  checked={monthExpenses.every((e) => selectedIds.has(e.id))}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setSelectedIds((prev) => {
+                      const next = new Set(prev);
+                      for (const item of monthExpenses) {
+                        if (checked) next.add(item.id);
+                        else next.delete(item.id);
+                      }
+                      return next;
+                    });
+                  }}
+                />
+                <span>Selecionar tudo</span>
+              </label>
+            </div>
+            {monthExpenses.some((e) => selectedIds.has(e.id)) && (
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                disabled={isPending}
+                onClick={() => {
+                  const ids = monthExpenses.filter((e) => selectedIds.has(e.id)).map((e) => e.id);
+                  if (ids.length === 0) return;
+                  if (!window.confirm(`Excluir os ${ids.length} gasto(s) selecionado(s) do VA?`)) {
+                    return;
+                  }
+                  setFeedback(null);
+                  startTransition(async () => {
+                    const res = await bulkDeleteVaExpensesAction(ids);
+                    if (!res.ok) {
+                      setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
+                    } else {
+                      setSelectedIds(new Set());
+                      setFeedback({ type: 'ok', text: res.message ?? 'Excluídos.' });
+                    }
+                  });
+                }}
+              >
+                <Trash2 size={14} />
+                Excluir ({monthExpenses.filter((e) => selectedIds.has(e.id)).length})
+              </button>
+            )}
+          </div>
+        )}
+
         {monthExpenses.length === 0 ? (
           <div className={styles.empty}>
             Nenhum gasto no Vale Alimentação lançado neste mês.
@@ -212,7 +265,22 @@ export default function VaClient({
           <div className={styles.list}>
             {monthExpenses.map((exp) => (
               <div key={exp.id} className={styles.row}>
-                <div className={styles.rowInfo}>
+                <div className={styles.rowInfo} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <input
+                    type="checkbox"
+                    className="bulk-checkbox"
+                    checked={selectedIds.has(exp.id)}
+                    onChange={() =>
+                      setSelectedIds((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(exp.id)) next.delete(exp.id);
+                        else next.add(exp.id);
+                        return next;
+                      })
+                    }
+                    aria-label={`Selecionar ${exp.merchant}`}
+                  />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
                   <div className={styles.rowTitleLine}>
                     <span className={styles.rowTitle}>{exp.merchant}</span>
                     <Badge variant="neutral">{exp.category}</Badge>
@@ -225,6 +293,7 @@ export default function VaClient({
                         <span>{exp.notes}</span>
                       </>
                     )}
+                  </div>
                   </div>
                 </div>
 

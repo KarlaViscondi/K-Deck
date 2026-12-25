@@ -100,3 +100,27 @@ export async function deleteVaExpenseAction(id: string): Promise<ActionResult> {
   revalidateVaRoutes();
   return { ok: true, message: 'Gasto removido.' };
 }
+
+export async function bulkDeleteVaExpensesAction(ids: string[]): Promise<ActionResult> {
+  const { supabase, userId } = await requireAuth();
+  const cleanIds = Array.from(new Set(ids.filter(Boolean)));
+  if (cleanIds.length === 0) {
+    return { ok: false, error: 'Selecione ao menos um gasto para excluir.' };
+  }
+
+  const { error } = await supabase
+    .from('va_expenses')
+    .delete()
+    .eq('user_id', userId)
+    .in('id', cleanIds);
+
+  if (error) {
+    return { ok: false, error: `Erro ao excluir gastos do VA: ${error.message}` };
+  }
+
+  revalidateVaRoutes();
+  return {
+    ok: true,
+    message: `${cleanIds.length} gasto(s) do VA excluído(s).`,
+  };
+}

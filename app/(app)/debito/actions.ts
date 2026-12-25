@@ -372,3 +372,27 @@ export async function importDebitTransactionsAction(params: {
       (totalSkipped > 0 ? ` ${totalSkipped} duplicado(s) ignorado(s).` : ''),
   };
 }
+
+export async function bulkDeleteDebitTransactionsAction(ids: string[]): Promise<ActionResult> {
+  const { supabase, userId } = await requireAuth();
+  const cleanIds = Array.from(new Set(ids.filter(Boolean)));
+  if (cleanIds.length === 0) {
+    return { ok: false, error: 'Selecione ao menos uma movimentação para excluir.' };
+  }
+
+  const { error } = await supabase
+    .from('debit_transactions')
+    .delete()
+    .eq('user_id', userId)
+    .in('id', cleanIds);
+
+  if (error) {
+    return { ok: false, error: `Erro ao excluir movimentações: ${error.message}` };
+  }
+
+  revalidateDebitRoutes();
+  return {
+    ok: true,
+    message: `${cleanIds.length} movimentação(ões) excluída(s) do débito.`,
+  };
+}

@@ -14,6 +14,7 @@ import {
 import {
   saveDebitTransactionAction,
   deleteDebitTransactionAction,
+  bulkDeleteDebitTransactionsAction,
   type DebitHouseholdMode,
 } from './actions';
 import { ImportDebitModal } from './ImportDebitModal';
@@ -61,6 +62,7 @@ export default function DebitoClient({
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const emptyForm = (): DebitFormState => ({
     transaction_date: getTodayIsoBR(),
@@ -265,6 +267,59 @@ export default function DebitoClient({
 
       {/* Lista */}
       <section className={styles.card}>
+        {filtered.length > 0 && (
+          <div className="bulk-bar">
+            <div className="bulk-bar-left">
+              <label className="bulk-select-all">
+                <input
+                  type="checkbox"
+                  checked={filtered.length > 0 && filtered.every((t) => selectedIds.has(t.id))}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setSelectedIds((prev) => {
+                      const next = new Set(prev);
+                      for (const t of filtered) {
+                        if (checked) next.add(t.id);
+                        else next.delete(t.id);
+                      }
+                      return next;
+                    });
+                  }}
+                />
+                <span>Selecionar tudo</span>
+              </label>
+              <span>{filtered.length} movimentação(ões)</span>
+            </div>
+            {filtered.some((t) => selectedIds.has(t.id)) && (
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                disabled={isPending}
+                onClick={() => {
+                  const ids = filtered.filter((t) => selectedIds.has(t.id)).map((t) => t.id);
+                  if (ids.length === 0) return;
+                  if (!window.confirm(`Excluir as ${ids.length} movimentação(ões) selecionada(s)?`)) {
+                    return;
+                  }
+                  setFeedback(null);
+                  startTransition(async () => {
+                    const res = await bulkDeleteDebitTransactionsAction(ids);
+                    if (!res.ok) {
+                      setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
+                    } else {
+                      setSelectedIds(new Set());
+                      setFeedback({ type: 'ok', text: res.message ?? 'Excluídas.' });
+                    }
+                  });
+                }}
+              >
+                <Trash2 size={14} />
+                Excluir ({filtered.filter((t) => selectedIds.has(t.id)).length})
+              </button>
+            )}
+          </div>
+        )}
+
         {filtered.length === 0 ? (
           <div className={styles.empty}>
             Nenhuma movimentação no débito encontrada em {formatMonthLong(monthRef)}.
@@ -276,6 +331,20 @@ export default function DebitoClient({
               return (
                 <div key={tx.id} className={styles.row}>
                   <div className={styles.rowMain}>
+                    <input
+                      type="checkbox"
+                      className="bulk-checkbox"
+                      checked={selectedIds.has(tx.id)}
+                      onChange={() =>
+                        setSelectedIds((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(tx.id)) next.delete(tx.id);
+                          else next.add(tx.id);
+                          return next;
+                        })
+                      }
+                      aria-label={`Selecionar ${tx.description}`}
+                    />
                     <div
                       className={`${styles.iconCircle} ${
                         isIncome ? styles.iconIncome : styles.iconExpense

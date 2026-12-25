@@ -14,6 +14,7 @@ import {
   toggleBillStatusAction,
   deleteHouseholdBillAction,
   duplicatePreviousFixedBillsAction,
+  bulkDeleteHouseholdBillsAction,
 } from './actions';
 import { formatBRL, formatDateBR } from '@/lib/formatters';
 import { clampDayToMonth, formatMonthLong } from '@/lib/months';
@@ -45,6 +46,7 @@ export default function ContasClient({
   const [modalError, setModalError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'paid'>('all');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const emptyForm = (): BillFormState => ({
     month_ref: monthRef,
@@ -67,6 +69,45 @@ export default function ContasClient({
   const filtered = bills.filter((b) =>
     statusFilter === 'all' ? true : b.status === statusFilter
   );
+
+  const visibleSelectedCount = filtered.filter((b) => selectedIds.has(b.id)).length;
+  const allVisibleSelected = filtered.length > 0 && visibleSelectedCount === filtered.length;
+
+  function toggleSelectAll(checked: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const b of filtered) {
+        if (checked) next.add(b.id);
+        else next.delete(b.id);
+      }
+      return next;
+    });
+  }
+
+  function toggleSelectOne(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function handleBulkDelete() {
+    const ids = filtered.filter((b) => selectedIds.has(b.id)).map((b) => b.id);
+    if (ids.length === 0) return;
+    if (!window.confirm(`Excluir as ${ids.length} conta(s) selecionada(s)?`)) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await bulkDeleteHouseholdBillsAction(ids);
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir selecionadas.' });
+      } else {
+        setSelectedIds(new Set());
+        setFeedback({ type: 'ok', text: res.message ?? 'Excluídas.' });
+      }
+    });
+  }
 
   function openCreate() {
     setForm(emptyForm());
@@ -237,6 +278,33 @@ export default function ContasClient({
 
       {/* Lista */}
       <section className={styles.card}>
+        {filtered.length > 0 && (
+          <div className="bulk-bar">
+            <div className="bulk-bar-left">
+              <label className="bulk-select-all">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={(e) => toggleSelectAll(e.target.checked)}
+                />
+                <span>Selecionar tudo</span>
+              </label>
+              <span>{filtered.length} conta(s)</span>
+            </div>
+            {visibleSelectedCount > 0 && (
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={handleBulkDelete}
+                disabled={isPending}
+              >
+                <Trash2 size={14} />
+                Excluir ({visibleSelectedCount})
+              </button>
+            )}
+          </div>
+        )}
+
         {filtered.length === 0 ? (
           <div className={styles.empty}>
             Nenhuma conta encontrada para este filtro em {formatMonthLong(monthRef)}.
@@ -248,6 +316,13 @@ export default function ContasClient({
               return (
                 <div key={bill.id} className={styles.row}>
                   <div className={styles.rowMain}>
+                    <input
+                      type="checkbox"
+                      className="bulk-checkbox"
+                      checked={selectedIds.has(bill.id)}
+                      onChange={() => toggleSelectOne(bill.id)}
+                      aria-label={`Selecionar ${bill.description}`}
+                    />
                     <button
                       type="button"
                       className={`${styles.statusBtn} ${

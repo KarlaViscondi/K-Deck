@@ -159,13 +159,41 @@
 
 .listHeader {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   padding: 12px 16px;
   background: var(--bg-elevated);
   border-bottom: 1px solid var(--border-subtle);
   font-size: 0.84rem;
   color: var(--text-secondary);
+}
+
+.listHeaderLeft,
+.listHeaderRight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.selectAllLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.rowCheckbox {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent-primary);
+  align-self: center;
+  flex-shrink: 0;
+  cursor: pointer;
 }
 
 .list {

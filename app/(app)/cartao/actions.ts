@@ -24,6 +24,24 @@ function revalidateCardRoutes() {
   revalidatePath('/familia');
 }
 
+async function getClosedInvoiceMonths(
+  supabase: Awaited<ReturnType<typeof requireAuth>>['supabase'],
+  userId: string,
+  invoiceMonths: string[]
+): Promise<string[]> {
+  const uniqueMonths = Array.from(new Set(invoiceMonths.filter(Boolean)));
+  if (uniqueMonths.length === 0) return [];
+
+  const { data } = await supabase
+    .from('credit_card_invoice_status')
+    .select('invoice_month')
+    .eq('user_id', userId)
+    .eq('is_closed', true)
+    .in('invoice_month', uniqueMonths);
+
+  return (data ?? []).map((r) => r.invoice_month).sort();
+}
+
 export async function saveCardExpenseAction(input: {
   id?: string;
   purchase_date: string;
@@ -90,6 +108,24 @@ export async function saveCardExpenseAction(input: {
 
   // Edição de um lançamento específico
   if (input.id) {
+    const { data: existingRow } = await supabase
+      .from('credit_card_expenses')
+      .select('invoice_month')
+      .eq('id', input.id)
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    const closedMonths = await getClosedInvoiceMonths(supabase, userId, [
+      input.invoice_month,
+      existingRow?.invoice_month ?? '',
+    ]);
+    if (closedMonths.length > 0) {
+      return {
+        ok: false,
+        error: `A fatura de ${closedMonths.join(', ')} está fechada. Reabra a fatura para editar.`,
+      };
+    }
+
     const { error } = await supabase
       .from('credit_card_expenses')
       .update({
@@ -113,6 +149,18 @@ export async function saveCardExpenseAction(input: {
 
     revalidateCardRoutes();
     return { ok: true, message: 'Lançamento atualizado com sucesso.' };
+  }
+
+  const targetInsertMonths = [];
+  for (let parcel = current; parcel <= total; parcel += 1) {
+    targetInsertMonths.push(addMonths(input.invoice_month, parcel - current));
+  }
+  const closedMonths = await getClosedInvoiceMonths(supabase, userId, targetInsertMonths);
+  if (closedMonths.length > 0) {
+    return {
+      ok: false,
+      error: `A fatura de ${closedMonths.join(', ')} está fechada. Reabra a fatura para lançar.`,
+    };
   }
 
   // Criação: se total > 1, gera automaticamente todas as parcelas de `current` até `total`
@@ -162,6 +210,24 @@ export async function deleteCardExpenseAction(params: {
   const { supabase, userId } = await requireAuth();
 
   if (params.mode === 'group' && params.installment_group_id) {
+    const { data: groupRows } = await supabase
+      .from('credit_card_expenses')
+      .select('invoice_month')
+      .eq('installment_group_id', params.installment_group_id)
+      .eq('user_id', userId);
+
+    const closedMonths = await getClosedInvoiceMonths(
+      supabase,
+      userId,
+      (groupRows ?? []).map((r) => r.invoice_month)
+    );
+    if (closedMonths.length > 0) {
+      return {
+        ok: false,
+        error: `A fatura de ${closedMonths.join(', ')} está fechada. Reabra-a antes de excluir o parcelamento.`,
+      };
+    }
+
     const { error } = await supabase
       .from('credit_card_expenses')
       .delete()
@@ -174,6 +240,23 @@ export async function deleteCardExpenseAction(params: {
 
     revalidateCardRoutes();
     return { ok: true, message: 'Todo o parcelamento foi excluído.' };
+  }
+
+  const { data: singleRow } = await supabase
+    .from('credit_card_expenses')
+    .select('invoice_month')
+    .eq('id', params.id)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (singleRow) {
+    const closedMonths = await getClosedInvoiceMonths(supabase, userId, [singleRow.invoice_month]);
+    if (closedMonths.length > 0) {
+      return {
+        ok: false,
+        error: `A fatura de ${closedMonths[0]} está fechada. Reabra a fatura para excluir.`,
+      };
+    }
   }
 
   const { error } = await supabase
@@ -275,6 +358,14 @@ export async function importCardExpensesAction(params: {
   }
 
   const targetMonths = Array.from(new Set(rowsToInsert.map((r) => r.invoice_month)));
+
+  const closedMonths = await getClosedInvoiceMonths(supabase, userId, targetMonths);
+  if (closedMonths.length > 0) {
+    return {
+      ok: false,
+      error: `A fatura de ${closedMonths.join(', ')} está fechada e travada contra novos lançamentos. Reabra ou desmarque itens desse mês.`,
+    };
+  }
 
   // Busca lançamentos já existentes nos meses afetados para evitar duplicidades ao reimportar
   const { data: existingRows, error: fetchErr } = await supabase
@@ -384,6 +475,18 @@ export async function saveSplitCardExpenseAction(input: {
   if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
     return { ok: false, error: 'Informe um valor total maior que zero.' };
   }
+
+  const splitMonths = [];
+  for (let parcel = current; parcel <= total; parcel += 1) {
+    splitMonths.push(addMonths(input.invoice_month, parcel - current));
+  }
+  const closedSplitMonths = await getClosedInvoiceMonths(supabase, userId, splitMonths);
+  if (closedSplitMonths.length > 0) {
+    return {
+      ok: false,
+      error: `A fatura de ${closedSplitMonths.join(', ')} está fechada. Reabra a fatura para lançar.`,
+    };
+  }
   if (total > 60) {
     return { ok: false, error: 'O número máximo de parcelas permitido é 60.' };
   }
@@ -470,6 +573,17 @@ export async function splitExistingCardExpenseAction(input: {
 
   if (fetchErr || !original) {
     return { ok: false, error: 'Lançamento original não encontrado.' };
+  }
+
+  const closedSplitMonths = await getClosedInvoiceMonths(supabase, userId, [
+    original.invoice_month,
+    input.invoice_month ?? original.invoice_month,
+  ]);
+  if (closedSplitMonths.length > 0) {
+    return {
+      ok: false,
+      error: `A fatura de ${closedSplitMonths.join(', ')} está fechada. Reabra a fatura para dividir.`,
+    };
   }
 
   const parsedCustomTotal =
@@ -616,5 +730,84 @@ export async function toggleMyCardInvoicePaidAction(input: {
     message: input.paid
       ? 'Pagamento da sua parte confirmado! As suas compras foram marcadas como pagas.'
       : 'Confirmação de pagamento desfeita.',
+  };
+}
+
+export async function toggleCardInvoiceClosedAction(input: {
+  invoice_month: string;
+  closed: boolean;
+}): Promise<ActionResult> {
+  const { supabase, userId } = await requireAuth();
+
+  if (!isValidMonthRef(input.invoice_month)) {
+    return { ok: false, error: 'Mês da fatura inválido.' };
+  }
+
+  const { error } = await supabase.from('credit_card_invoice_status').upsert(
+    {
+      user_id: userId,
+      invoice_month: input.invoice_month,
+      is_closed: input.closed,
+      closed_at: input.closed ? new Date().toISOString() : null,
+    },
+    { onConflict: 'user_id,invoice_month' }
+  );
+
+  if (error) {
+    return { ok: false, error: `Erro ao atualizar status da fatura: ${error.message}` };
+  }
+
+  revalidateCardRoutes();
+  return {
+    ok: true,
+    message: input.closed
+      ? `Fatura de ${input.invoice_month} fechada! Novos lançamentos e exclusões estão bloqueados.`
+      : `Fatura de ${input.invoice_month} reaberta para alterações.`,
+  };
+}
+
+export async function bulkDeleteCardExpensesAction(ids: string[]): Promise<ActionResult> {
+  const { supabase, userId } = await requireAuth();
+  const cleanIds = Array.from(new Set(ids.filter(Boolean)));
+  if (cleanIds.length === 0) {
+    return { ok: false, error: 'Selecione ao menos um lançamento para excluir.' };
+  }
+
+  const { data: targetRows, error: fetchErr } = await supabase
+    .from('credit_card_expenses')
+    .select('id, invoice_month')
+    .eq('user_id', userId)
+    .in('id', cleanIds);
+
+  if (fetchErr) {
+    return { ok: false, error: `Erro ao verificar lançamentos: ${fetchErr.message}` };
+  }
+
+  const closedMonths = await getClosedInvoiceMonths(
+    supabase,
+    userId,
+    (targetRows ?? []).map((r) => r.invoice_month)
+  );
+  if (closedMonths.length > 0) {
+    return {
+      ok: false,
+      error: `A fatura de ${closedMonths.join(', ')} está fechada. Reabra a fatura para excluir.`,
+    };
+  }
+
+  const { error } = await supabase
+    .from('credit_card_expenses')
+    .delete()
+    .eq('user_id', userId)
+    .in('id', cleanIds);
+
+  if (error) {
+    return { ok: false, error: `Erro ao excluir lançamentos: ${error.message}` };
+  }
+
+  revalidateCardRoutes();
+  return {
+    ok: true,
+    message: `${cleanIds.length} lançamento(s) excluído(s) do cartão.`,
   };
 }

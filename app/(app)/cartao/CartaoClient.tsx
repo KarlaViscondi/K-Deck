@@ -13,6 +13,8 @@ import {
   CheckCircle2,
   Clock,
   ArrowRight,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import {
   saveCardExpenseAction,
@@ -20,6 +22,8 @@ import {
   splitExistingCardExpenseAction,
   deleteCardExpenseAction,
   toggleMyCardInvoicePaidAction,
+  toggleCardInvoiceClosedAction,
+  bulkDeleteCardExpensesAction,
 } from './actions';
 import type {
   FamilyMemberSettlement,
@@ -78,6 +82,7 @@ export default function CartaoClient({
   closingDay,
   dueDay,
   ownerHints = [],
+  isInvoiceClosed = false,
 }: {
   monthRef: string;
   expenses: CreditCardExpense[];
@@ -88,6 +93,7 @@ export default function CartaoClient({
   closingDay: number;
   dueDay: number;
   ownerHints?: CardOwnerHint[];
+  isInvoiceClosed?: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -100,6 +106,7 @@ export default function CartaoClient({
   const [deleteTarget, setDeleteTarget] = useState<CreditCardExpense | null>(null);
   const [payConfirmOpen, setPayConfirmOpen] = useState(false);
   const [payConfirmDate, setPayConfirmDate] = useState(() => getTodayIsoBR());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [splitMap, setSplitMap] = useState<
     Record<string, { checked: boolean; amountText: string }>
   >({});
@@ -450,6 +457,79 @@ export default function CartaoClient({
       ? form.installment_total - form.installment_current + 1
       : 1;
 
+  const visibleSelectedCount = useMemo(
+    () => filtered.filter((e) => selectedIds.has(e.id)).length,
+    [filtered, selectedIds]
+  );
+  const allVisibleSelected = filtered.length > 0 && visibleSelectedCount === filtered.length;
+
+  function toggleSelectAllVisible(checked: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const item of filtered) {
+        if (checked) next.add(item.id);
+        else next.delete(item.id);
+      }
+      return next;
+    });
+  }
+
+  function toggleSelectOne(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function handleBulkDelete() {
+    const idsToDelete = filtered.filter((e) => selectedIds.has(e.id)).map((e) => e.id);
+    if (idsToDelete.length === 0) return;
+    if (
+      !window.confirm(
+        `Excluir os ${idsToDelete.length} lançamento(s) selecionado(s) desta fatura?`
+      )
+    ) {
+      return;
+    }
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await bulkDeleteCardExpensesAction(idsToDelete);
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir selecionados.' });
+      } else {
+        setSelectedIds(new Set());
+        setFeedback({ type: 'ok', text: res.message ?? 'Excluídos.' });
+      }
+    });
+  }
+
+  function handleToggleInvoiceClosed() {
+    const nextClosed = !isInvoiceClosed;
+    if (
+      nextClosed &&
+      !window.confirm(
+        `Fechar a fatura de ${formatMonthLong(monthRef)}? Enquanto estiver fechada, novos lançamentos, importações e exclusões neste mês ficarão bloqueados.`
+      )
+    ) {
+      return;
+    }
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await toggleCardInvoiceClosedAction({
+        invoice_month: monthRef,
+        closed: nextClosed,
+      });
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: res.error ?? 'Erro ao atualizar fatura.' });
+      } else {
+        setSelectedIds(new Set());
+        setFeedback({ type: 'ok', text: res.message ?? 'Atualizado.' });
+      }
+    });
+  }
+
   // Em modo de edição, garante que um familiar desativado continue visível no select
   const selectMembers = useMemo(() => {
     if (form.ownerValue !== 'self' && !activeMembers.some((m) => m.id === form.ownerValue)) {
@@ -471,16 +551,42 @@ export default function CartaoClient({
         </div>
 
         <div className="page-actions">
+          <button
+            type="button"
+            className={`btn ${isInvoiceClosed ? 'btn-warning' : ''}`}
+            onClick={handleToggleInvoiceClosed}
+            disabled={isPending}
+          >
+            {isInvoiceClosed ? <Unlock size={16} /> : <Lock size={16} />}
+            {isInvoiceClosed ? 'Reabrir fatura' : 'Fechar fatura'}
+          </button>
           <button type="button" className="btn" onClick={() => setImportOpen(true)}>
             <Upload size={16} />
             Importar fatura (CSV / OFX)
           </button>
-          <button type="button" className="btn btn-primary" onClick={openCreate}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={openCreate}
+            disabled={isInvoiceClosed}
+            title={isInvoiceClosed ? 'Reabra a fatura para lançar novas compras' : undefined}
+          >
             <Plus size={16} />
             Nova compra
           </button>
         </div>
       </div>
+
+      {isInvoiceClosed && (
+        <div className="alert alert-warning">
+          <Lock size={17} style={{ flexShrink: 0, marginTop: 2 }} />
+          <span>
+            <strong>Fatura fechada:</strong> novos lançamentos, importações, edições e exclusões em{' '}
+            <strong>{formatMonthLong(monthRef)}</strong> estão travados. Clique em{' '}
+            <strong>Reabrir fatura</strong> se precisar ajustar algo.
+          </span>
+        </div>
+      )}
 
       {feedback && (
         <div className={`alert ${feedback.type === 'ok' ? 'alert-positive' : 'alert-danger'}`}>
@@ -618,8 +724,33 @@ export default function CartaoClient({
       {/* Lista de lançamentos */}
       <section className={styles.card}>
         <div className={styles.listHeader}>
-          <span>{filtered.length} lançamento(s) exibido(s)</span>
-          <strong className="money">Subtotal: {formatBRL(filteredTotal)}</strong>
+          <div className={styles.listHeaderLeft}>
+            {filtered.length > 0 && !isInvoiceClosed && (
+              <label className={styles.selectAllLabel}>
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={(e) => toggleSelectAllVisible(e.target.checked)}
+                />
+                <span>Selecionar tudo</span>
+              </label>
+            )}
+            <span>{filtered.length} lançamento(s) exibido(s)</span>
+          </div>
+          <div className={styles.listHeaderRight}>
+            {visibleSelectedCount > 0 && !isInvoiceClosed && (
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={handleBulkDelete}
+                disabled={isPending}
+              >
+                <Trash2 size={14} />
+                Excluir ({visibleSelectedCount})
+              </button>
+            )}
+            <strong className="money">Subtotal: {formatBRL(filteredTotal)}</strong>
+          </div>
         </div>
 
         {filtered.length === 0 ? (
@@ -662,6 +793,15 @@ export default function CartaoClient({
               return (
                 <div key={exp.id} className={styles.row}>
                   <div className={styles.rowMain}>
+                    {!isInvoiceClosed && (
+                      <input
+                        type="checkbox"
+                        className={styles.rowCheckbox}
+                        checked={selectedIds.has(exp.id)}
+                        onChange={() => toggleSelectOne(exp.id)}
+                        aria-label={`Selecionar ${exp.description}`}
+                      />
+                    )}
                     <span
                       className={styles.personStrip}
                       style={{ backgroundColor: personColor }}
@@ -705,6 +845,7 @@ export default function CartaoClient({
                           type="button"
                           className="btn btn-ghost btn-icon"
                           onClick={() => setSplitTarget(exp)}
+                          disabled={isInvoiceClosed}
                           title="Dividir compra entre pessoas"
                           aria-label="Dividir compra"
                         >
@@ -715,6 +856,7 @@ export default function CartaoClient({
                         type="button"
                         className="btn btn-ghost btn-icon"
                         onClick={() => openEdit(exp)}
+                        disabled={isInvoiceClosed}
                         aria-label="Editar lançamento"
                       >
                         <Pencil size={16} />
@@ -723,7 +865,7 @@ export default function CartaoClient({
                         type="button"
                         className="btn btn-ghost btn-icon"
                         onClick={() => requestDelete(exp)}
-                        disabled={isPending}
+                        disabled={isInvoiceClosed || isPending}
                         aria-label="Excluir lançamento"
                       >
                         <Trash2 size={16} />

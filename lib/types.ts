@@ -115,6 +115,8 @@ export interface CreditCardInvoiceStatus {
   invoice_month: string; // YYYY-MM
   my_part_paid: boolean;
   paid_date: string | null;
+  is_closed?: boolean;
+  closed_at?: string | null;
 }
 
 export interface FamilyPayment {

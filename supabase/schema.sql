@@ -146,6 +146,8 @@ create table if not exists public.credit_card_invoice_status (
   invoice_month text not null check (invoice_month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
   my_part_paid boolean not null default false,
   paid_date date null,
+  is_closed boolean not null default false,
+  closed_at timestamptz null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (user_id, invoice_month)
