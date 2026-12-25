@@ -29,6 +29,7 @@ import {
   type UserSettings,
 } from '@/lib/types';
 import { Badge } from '@/components/ui/Badge';
+import { ConfirmModal, type ConfirmDialogState } from '@/components/ui/ConfirmModal';
 import { Modal } from '@/components/ui/Modal';
 import styles from './configuracoes.module.css';
 
@@ -47,6 +48,7 @@ export default function ConfiguracoesClient({
 }) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null);
 
   const [form, setForm] = useState({
     monthly_salary: String(settings.monthly_salary).replace('.', ','),
@@ -96,17 +98,22 @@ export default function ConfiguracoesClient({
   }
 
   function handleDeleteOverride(override: MonthlyIncomeOverride) {
-    if (!window.confirm(`Remover o reajuste de ${formatMonthLong(override.effective_month)}?`)) {
-      return;
-    }
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await deleteIncomeOverrideAction(override.id);
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao remover reajuste.' });
-      } else {
-        setFeedback({ type: 'ok', text: res.message ?? 'Reajuste removido.' });
-      }
+    setConfirmState({
+      title: 'Remover reajuste',
+      message: `Remover o reajuste de ${formatMonthLong(override.effective_month)}?`,
+      confirmLabel: 'Remover',
+      variant: 'danger',
+      onConfirm: () => {
+        setFeedback(null);
+        startTransition(async () => {
+          const res = await deleteIncomeOverrideAction(override.id);
+          if (!res.ok) {
+            setFeedback({ type: 'err', text: res.error ?? 'Erro ao remover reajuste.' });
+          } else {
+            setFeedback({ type: 'ok', text: res.message ?? 'Reajuste removido.' });
+          }
+        });
+      },
     });
   }
 
@@ -164,51 +171,62 @@ export default function ConfiguracoesClient({
   }
 
   function handleDeleteMember(member: FamilyMember) {
-    if (
-      !window.confirm(
-        `Deseja excluir "${member.name}"? (Caso haja compras ou pagamentos vinculados, prefira desativar.)`
-      )
-    ) {
-      return;
-    }
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await deleteFamilyMemberAction(member.id);
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir familiar.' });
-      } else {
-        setFeedback({ type: 'ok', text: res.message ?? 'Familiar excluído.' });
-      }
+    setConfirmState({
+      title: 'Excluir familiar',
+      message: `Deseja excluir "${member.name}"? (Caso haja compras ou pagamentos vinculados, prefira desativar.)`,
+      confirmLabel: 'Excluir',
+      variant: 'danger',
+      onConfirm: () => {
+        setFeedback(null);
+        startTransition(async () => {
+          const res = await deleteFamilyMemberAction(member.id);
+          if (!res.ok) {
+            setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir familiar.' });
+          } else {
+            setFeedback({ type: 'ok', text: res.message ?? 'Familiar excluído.' });
+          }
+        });
+      },
     });
   }
 
   function handleLoadSample() {
-    if (!window.confirm('Carregar dados de exemplo para testes iniciais?')) {
-      return;
-    }
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await loadSampleDataAction(monthRef);
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao carregar dados de exemplo.' });
-      } else {
-        setFeedback({ type: 'ok', text: res.message ?? 'Dados carregados.' });
-      }
+    setConfirmState({
+      title: 'Carregar dados de exemplo',
+      message: 'Carregar dados de exemplo para testes iniciais?',
+      confirmLabel: 'Carregar',
+      variant: 'primary',
+      onConfirm: () => {
+        setFeedback(null);
+        startTransition(async () => {
+          const res = await loadSampleDataAction(monthRef);
+          if (!res.ok) {
+            setFeedback({ type: 'err', text: res.error ?? 'Erro ao carregar dados de exemplo.' });
+          } else {
+            setFeedback({ type: 'ok', text: res.message ?? 'Dados carregados.' });
+          }
+        });
+      },
     });
   }
 
   function handleClearSample() {
-    if (!window.confirm('Remover todos os dados de exemplo? Seus dados reais serão mantidos.')) {
-      return;
-    }
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await clearSampleDataAction();
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao limpar dados de exemplo.' });
-      } else {
-        setFeedback({ type: 'ok', text: res.message ?? 'Dados de exemplo removidos.' });
-      }
+    setConfirmState({
+      title: 'Limpar dados de exemplo',
+      message: 'Remover todos os dados de exemplo? Seus dados reais serão mantidos.',
+      confirmLabel: 'Remover exemplos',
+      variant: 'danger',
+      onConfirm: () => {
+        setFeedback(null);
+        startTransition(async () => {
+          const res = await clearSampleDataAction();
+          if (!res.ok) {
+            setFeedback({ type: 'err', text: res.error ?? 'Erro ao limpar dados de exemplo.' });
+          } else {
+            setFeedback({ type: 'ok', text: res.message ?? 'Dados de exemplo removidos.' });
+          }
+        });
+      },
     });
   }
 
@@ -639,6 +657,12 @@ export default function ConfiguracoesClient({
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        state={confirmState}
+        loading={isPending}
+        onClose={() => setConfirmState(null)}
+      />
     </div>
   );
 }

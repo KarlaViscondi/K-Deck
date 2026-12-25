@@ -27,6 +27,7 @@ import { formatBRL, formatDateBR, formatPercent, roundMoney } from '@/lib/format
 import { getTodayIsoBR } from '@/lib/months';
 import { FAMILY_COLOR_PRESETS, type SavingsBox, type SavingsTxType } from '@/lib/types';
 import { Badge } from '@/components/ui/Badge';
+import { ConfirmModal, type ConfirmDialogState } from '@/components/ui/ConfirmModal';
 import { Modal } from '@/components/ui/Modal';
 import { PrivacyToggle } from '@/components/ui/PrivacyToggle';
 import styles from './caixinhas.module.css';
@@ -54,6 +55,7 @@ export default function CaixinhasClient({
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null);
   const [cdiInput, setCdiInput] = useState(
     String(cdiAnnualRate.toFixed(2)).replace('.', ',')
   );
@@ -184,17 +186,22 @@ export default function CaixinhasClient({
   }
 
   function handleDeleteBox(box: SavingsBox) {
-    if (!window.confirm(`Excluir a caixinha "${box.name}" e todas as suas movimentações?`)) {
-      return;
-    }
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await deleteSavingsBoxAction(box.id);
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
-      } else {
-        setFeedback({ type: 'ok', text: res.message ?? 'Caixinha excluída.' });
-      }
+    setConfirmState({
+      title: 'Excluir caixinha',
+      message: `Excluir a caixinha "${box.name}" e todas as suas movimentações?`,
+      confirmLabel: 'Excluir',
+      variant: 'danger',
+      onConfirm: () => {
+        setFeedback(null);
+        startTransition(async () => {
+          const res = await deleteSavingsBoxAction(box.id);
+          if (!res.ok) {
+            setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
+          } else {
+            setFeedback({ type: 'ok', text: res.message ?? 'Caixinha excluída.' });
+          }
+        });
+      },
     });
   }
 
@@ -236,14 +243,21 @@ export default function CaixinhasClient({
   }
 
   function handleDeleteTransaction(id: string) {
-    if (!window.confirm('Remover esta movimentação do histórico da caixinha?')) return;
-    startTransition(async () => {
-      const res = await deleteSavingsTransactionAction(id);
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
-      } else {
-        setFeedback({ type: 'ok', text: res.message ?? 'Movimentação removida.' });
-      }
+    setConfirmState({
+      title: 'Remover movimentação',
+      message: 'Remover esta movimentação do histórico da caixinha?',
+      confirmLabel: 'Remover',
+      variant: 'danger',
+      onConfirm: () => {
+        startTransition(async () => {
+          const res = await deleteSavingsTransactionAction(id);
+          if (!res.ok) {
+            setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
+          } else {
+            setFeedback({ type: 'ok', text: res.message ?? 'Movimentação removida.' });
+          }
+        });
+      },
     });
   }
 
@@ -736,6 +750,12 @@ export default function CaixinhasClient({
           </form>
         )}
       </Modal>
+
+      <ConfirmModal
+        state={confirmState}
+        loading={isPending}
+        onClose={() => setConfirmState(null)}
+      />
     </div>
   );
 }

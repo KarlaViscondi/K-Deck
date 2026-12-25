@@ -12,6 +12,7 @@ import {
 } from '@/lib/months';
 import { VA_CATEGORIES, type VaExpense } from '@/lib/types';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
+import { ConfirmModal, type ConfirmDialogState } from '@/components/ui/ConfirmModal';
 import { Modal } from '@/components/ui/Modal';
 import styles from './va.module.css';
 
@@ -52,6 +53,7 @@ export default function VaClient({
   const [modalError, setModalError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null);
 
   const emptyForm = (): VaFormState => ({
     expense_date: getTodayIsoBR(),
@@ -103,14 +105,21 @@ export default function VaClient({
   }
 
   function handleDelete(exp: VaExpense) {
-    if (!window.confirm(`Excluir o gasto em "${exp.merchant}"?`)) return;
-    startTransition(async () => {
-      const res = await deleteVaExpenseAction(exp.id);
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
-      } else {
-        setFeedback({ type: 'ok', text: res.message ?? 'Gasto excluído.' });
-      }
+    setConfirmState({
+      title: 'Excluir gasto no VA',
+      message: `Tem certeza que deseja excluir o gasto em "${exp.merchant}"?`,
+      confirmLabel: 'Excluir',
+      variant: 'danger',
+      onConfirm: () => {
+        startTransition(async () => {
+          const res = await deleteVaExpenseAction(exp.id);
+          if (!res.ok) {
+            setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
+          } else {
+            setFeedback({ type: 'ok', text: res.message ?? 'Gasto excluído.' });
+          }
+        });
+      },
     });
   }
 
@@ -235,18 +244,23 @@ export default function VaClient({
                 onClick={() => {
                   const ids = monthExpenses.filter((e) => selectedIds.has(e.id)).map((e) => e.id);
                   if (ids.length === 0) return;
-                  if (!window.confirm(`Excluir os ${ids.length} gasto(s) selecionado(s) do VA?`)) {
-                    return;
-                  }
-                  setFeedback(null);
-                  startTransition(async () => {
-                    const res = await bulkDeleteVaExpensesAction(ids);
-                    if (!res.ok) {
-                      setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
-                    } else {
-                      setSelectedIds(new Set());
-                      setFeedback({ type: 'ok', text: res.message ?? 'Excluídos.' });
-                    }
+                  setConfirmState({
+                    title: 'Excluir gastos do VA',
+                    message: `Excluir os ${ids.length} gasto(s) selecionado(s) do VA?`,
+                    confirmLabel: `Excluir (${ids.length})`,
+                    variant: 'danger',
+                    onConfirm: () => {
+                      setFeedback(null);
+                      startTransition(async () => {
+                        const res = await bulkDeleteVaExpensesAction(ids);
+                        if (!res.ok) {
+                          setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
+                        } else {
+                          setSelectedIds(new Set());
+                          setFeedback({ type: 'ok', text: res.message ?? 'Excluídos.' });
+                        }
+                      });
+                    },
                   });
                 }}
               >
@@ -505,6 +519,12 @@ export default function VaClient({
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        state={confirmState}
+        loading={isPending}
+        onClose={() => setConfirmState(null)}
+      />
     </div>
   );
 }

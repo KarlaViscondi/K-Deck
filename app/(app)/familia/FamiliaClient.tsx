@@ -21,6 +21,7 @@ import {
 import { formatBRL, formatDateBR } from '@/lib/formatters';
 import { formatMonthLong, getTodayIsoBR } from '@/lib/months';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
+import { ConfirmModal, type ConfirmDialogState } from '@/components/ui/ConfirmModal';
 import { Modal } from '@/components/ui/Modal';
 import styles from './familia.module.css';
 
@@ -47,6 +48,7 @@ export default function FamiliaClient({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [payModalMember, setPayModalMember] = useState<FamilyMemberSettlement | null>(null);
+  const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null);
   const [payForm, setPayForm] = useState({
     amount: '',
     payment_date: getTodayIsoBR(),
@@ -97,14 +99,21 @@ export default function FamiliaClient({
   }
 
   function handleDeletePayment(id: string) {
-    if (!window.confirm('Remover este registro de pagamento recebido?')) return;
-    startTransition(async () => {
-      const res = await deleteFamilyPaymentAction(id);
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir pagamento.' });
-      } else {
-        setFeedback({ type: 'ok', text: res.message ?? 'Pagamento removido.' });
-      }
+    setConfirmState({
+      title: 'Remover pagamento',
+      message: 'Remover este registro de pagamento recebido?',
+      confirmLabel: 'Remover',
+      variant: 'danger',
+      onConfirm: () => {
+        startTransition(async () => {
+          const res = await deleteFamilyPaymentAction(id);
+          if (!res.ok) {
+            setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir pagamento.' });
+          } else {
+            setFeedback({ type: 'ok', text: res.message ?? 'Pagamento removido.' });
+          }
+        });
+      },
     });
   }
 
@@ -426,6 +435,12 @@ export default function FamiliaClient({
           </form>
         )}
       </Modal>
+
+      <ConfirmModal
+        state={confirmState}
+        loading={isPending}
+        onClose={() => setConfirmState(null)}
+      />
     </div>
   );
 }

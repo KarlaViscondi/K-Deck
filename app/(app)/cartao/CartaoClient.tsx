@@ -50,6 +50,7 @@ import {
   type FamilyMember,
 } from '@/lib/types';
 import { Badge } from '@/components/ui/Badge';
+import { ConfirmModal, type ConfirmDialogState } from '@/components/ui/ConfirmModal';
 import { Modal } from '@/components/ui/Modal';
 import styles from './cartao.module.css';
 
@@ -107,6 +108,7 @@ export default function CartaoClient({
   const [payConfirmOpen, setPayConfirmOpen] = useState(false);
   const [payConfirmDate, setPayConfirmDate] = useState(() => getTodayIsoBR());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null);
   const [splitMap, setSplitMap] = useState<
     Record<string, { checked: boolean; amountText: string }>
   >({});
@@ -437,18 +439,25 @@ export default function CartaoClient({
       setDeleteTarget(exp);
       return;
     }
-    if (!window.confirm(`Excluir o lançamento "${exp.description}"?`)) return;
-    startTransition(async () => {
-      const res = await deleteCardExpenseAction({
-        id: exp.id,
-        installment_group_id: null,
-        mode: 'single',
-      });
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
-      } else {
-        setFeedback({ type: 'ok', text: res.message ?? 'Lançamento excluído.' });
-      }
+    setConfirmState({
+      title: 'Excluir lançamento',
+      message: `Tem certeza que deseja excluir o lançamento "${exp.description}"?`,
+      confirmLabel: 'Excluir',
+      variant: 'danger',
+      onConfirm: () => {
+        startTransition(async () => {
+          const res = await deleteCardExpenseAction({
+            id: exp.id,
+            installment_group_id: null,
+            mode: 'single',
+          });
+          if (!res.ok) {
+            setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
+          } else {
+            setFeedback({ type: 'ok', text: res.message ?? 'Lançamento excluído.' });
+          }
+        });
+      },
     });
   }
 
@@ -486,48 +495,57 @@ export default function CartaoClient({
   function handleBulkDelete() {
     const idsToDelete = filtered.filter((e) => selectedIds.has(e.id)).map((e) => e.id);
     if (idsToDelete.length === 0) return;
-    if (
-      !window.confirm(
-        `Excluir os ${idsToDelete.length} lançamento(s) selecionado(s) desta fatura?`
-      )
-    ) {
-      return;
-    }
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await bulkDeleteCardExpensesAction(idsToDelete);
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir selecionados.' });
-      } else {
-        setSelectedIds(new Set());
-        setFeedback({ type: 'ok', text: res.message ?? 'Excluídos.' });
-      }
+    setConfirmState({
+      title: 'Excluir selecionados',
+      message: `Excluir os ${idsToDelete.length} lançamento(s) selecionado(s) desta fatura?`,
+      confirmLabel: `Excluir (${idsToDelete.length})`,
+      variant: 'danger',
+      onConfirm: () => {
+        setFeedback(null);
+        startTransition(async () => {
+          const res = await bulkDeleteCardExpensesAction(idsToDelete);
+          if (!res.ok) {
+            setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir selecionados.' });
+          } else {
+            setSelectedIds(new Set());
+            setFeedback({ type: 'ok', text: res.message ?? 'Excluídos.' });
+          }
+        });
+      },
     });
   }
 
   function handleToggleInvoiceClosed() {
     const nextClosed = !isInvoiceClosed;
-    if (
-      nextClosed &&
-      !window.confirm(
-        `Fechar a fatura de ${formatMonthLong(monthRef)}? Enquanto estiver fechada, novos lançamentos, importações e exclusões neste mês ficarão bloqueados.`
-      )
-    ) {
+    const executeToggle = () => {
+      setFeedback(null);
+      startTransition(async () => {
+        const res = await toggleCardInvoiceClosedAction({
+          invoice_month: monthRef,
+          closed: nextClosed,
+        });
+        if (!res.ok) {
+          setFeedback({ type: 'err', text: res.error ?? 'Erro ao atualizar fatura.' });
+        } else {
+          setSelectedIds(new Set());
+          setFeedback({ type: 'ok', text: res.message ?? 'Atualizado.' });
+        }
+      });
+    };
+
+    if (nextClosed) {
+      setConfirmState({
+        title: `Fechar fatura de ${formatMonthLong(monthRef)}`,
+        message:
+          'Enquanto estiver fechada, novos lançamentos, importações, edições e exclusões neste mês ficarão bloqueados. Você pode reabrir quando precisar.',
+        confirmLabel: 'Fechar fatura',
+        variant: 'warning',
+        onConfirm: executeToggle,
+      });
       return;
     }
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await toggleCardInvoiceClosedAction({
-        invoice_month: monthRef,
-        closed: nextClosed,
-      });
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao atualizar fatura.' });
-      } else {
-        setSelectedIds(new Set());
-        setFeedback({ type: 'ok', text: res.message ?? 'Atualizado.' });
-      }
-    });
+
+    executeToggle();
   }
 
   // Em modo de edição, garante que um familiar desativado continue visível no select
@@ -1286,6 +1304,12 @@ export default function CartaoClient({
           </div>
         )}
       </Modal>
+
+      <ConfirmModal
+        state={confirmState}
+        loading={isPending}
+        onClose={() => setConfirmState(null)}
+      />
     </div>
   );
 }

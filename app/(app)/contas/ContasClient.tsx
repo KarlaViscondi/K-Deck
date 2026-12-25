@@ -20,6 +20,7 @@ import { formatBRL, formatDateBR } from '@/lib/formatters';
 import { clampDayToMonth, formatMonthLong } from '@/lib/months';
 import { HOUSEHOLD_CATEGORIES, type BillStatus, type BillType, type HouseholdBill } from '@/lib/types';
 import { Badge } from '@/components/ui/Badge';
+import { ConfirmModal, type ConfirmDialogState } from '@/components/ui/ConfirmModal';
 import { Modal } from '@/components/ui/Modal';
 import styles from './contas.module.css';
 
@@ -47,6 +48,7 @@ export default function ContasClient({
   const [modalOpen, setModalOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'paid'>('all');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null);
 
   const emptyForm = (): BillFormState => ({
     month_ref: monthRef,
@@ -96,16 +98,23 @@ export default function ContasClient({
   function handleBulkDelete() {
     const ids = filtered.filter((b) => selectedIds.has(b.id)).map((b) => b.id);
     if (ids.length === 0) return;
-    if (!window.confirm(`Excluir as ${ids.length} conta(s) selecionada(s)?`)) return;
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await bulkDeleteHouseholdBillsAction(ids);
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir selecionadas.' });
-      } else {
-        setSelectedIds(new Set());
-        setFeedback({ type: 'ok', text: res.message ?? 'Excluídas.' });
-      }
+    setConfirmState({
+      title: 'Excluir contas selecionadas',
+      message: `Excluir as ${ids.length} conta(s) selecionada(s)?`,
+      confirmLabel: `Excluir (${ids.length})`,
+      variant: 'danger',
+      onConfirm: () => {
+        setFeedback(null);
+        startTransition(async () => {
+          const res = await bulkDeleteHouseholdBillsAction(ids);
+          if (!res.ok) {
+            setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir selecionadas.' });
+          } else {
+            setSelectedIds(new Set());
+            setFeedback({ type: 'ok', text: res.message ?? 'Excluídas.' });
+          }
+        });
+      },
     });
   }
 
@@ -164,14 +173,21 @@ export default function ContasClient({
   }
 
   function handleDelete(bill: HouseholdBill) {
-    if (!window.confirm(`Excluir a conta "${bill.description}"?`)) return;
-    startTransition(async () => {
-      const res = await deleteHouseholdBillAction(bill.id);
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
-      } else {
-        setFeedback({ type: 'ok', text: res.message ?? 'Conta excluída.' });
-      }
+    setConfirmState({
+      title: 'Excluir conta',
+      message: `Tem certeza que deseja excluir a conta "${bill.description}"?`,
+      confirmLabel: 'Excluir',
+      variant: 'danger',
+      onConfirm: () => {
+        startTransition(async () => {
+          const res = await deleteHouseholdBillAction(bill.id);
+          if (!res.ok) {
+            setFeedback({ type: 'err', text: res.error ?? 'Erro ao excluir.' });
+          } else {
+            setFeedback({ type: 'ok', text: res.message ?? 'Conta excluída.' });
+          }
+        });
+      },
     });
   }
 
@@ -513,6 +529,12 @@ export default function ContasClient({
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        state={confirmState}
+        loading={isPending}
+        onClose={() => setConfirmState(null)}
+      />
     </div>
   );
 }
